@@ -1,6 +1,6 @@
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
-import { TELEGRAM_BOT_TOKEN } from '../token.mjs';
+import { TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET } from '../envVariables.mjs';
 
 const port = Number(process.env.PORT || 3005);
 const app = new Hono();
@@ -39,6 +39,11 @@ app.get('/schedule', (context) => {
 });
 
 app.post('/telegram/webhook', async (context) => {
+  const secret = context.req.header('X-Telegram-Bot-Api-Secret-Token');
+  if (secret !== TELEGRAM_WEBHOOK_SECRET) {
+    return context.json({ message: 'Forbidden' }, 403);
+  }
+
   const body = await context.req.json();
   console.log(JSON.stringify(body, null, 2));
 
@@ -54,7 +59,7 @@ serve({ fetch: app.fetch, port }, async () => {
   const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url }),
+    body: JSON.stringify({ url, secret_token: TELEGRAM_WEBHOOK_SECRET }),
   });
   const result = await response.json();
   console.log('Регистрация webhook:', result);

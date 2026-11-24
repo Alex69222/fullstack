@@ -1,4 +1,4 @@
-import { TELEGRAM_BOT_TOKEN } from '../../token.mjs';
+import { TELEGRAM_BOT_TOKEN } from '../../envVariables.mjs';
 
 export const telegramAdapter = {
   async getUpdates(offset) {
