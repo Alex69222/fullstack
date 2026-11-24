@@ -49,7 +49,7 @@ app.post('/telegram/webhook', async (context) => {
   const body = await context.req.json();
   console.log(JSON.stringify(body, null, 2));
 
-  return context.json({ ok: true });
+  return context.json({ ok: true }, 200);
 });
 
 app.notFound((context) => context.json({ message: 'There is nothing here. Really...' }, 404));
