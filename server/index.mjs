@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET } from '../envVariables.mjs';
@@ -39,8 +40,9 @@ app.get('/schedule', (context) => {
 });
 
 app.post('/telegram/webhook', async (context) => {
-  const secret = context.req.header('X-Telegram-Bot-Api-Secret-Token');
-  if (secret !== TELEGRAM_WEBHOOK_SECRET) {
+  const secret = Buffer.from(context.req.header('X-Telegram-Bot-Api-Secret-Token') ?? '');
+  const expectedSecret = Buffer.from(TELEGRAM_WEBHOOK_SECRET);
+  if (secret.length !== expectedSecret.length || !timingSafeEqual(secret, expectedSecret)) {
     return context.json({ message: 'Forbidden' }, 403);
   }
 
