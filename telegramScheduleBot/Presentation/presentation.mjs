@@ -14,7 +14,7 @@ export const presentation = {
         console.log();
 
         if (update.message?.text) {
-          await application.echoMessage(
+          application.echoMessage(
             update.message.chat.id,
             update.message.text,
           );

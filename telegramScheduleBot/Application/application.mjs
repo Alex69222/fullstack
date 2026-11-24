@@ -1,10 +1,14 @@
 import { telegramAdapter } from '../Adapters/telegramAdapter.mjs';
 
 export const application = {
-  async echoMessage(chatId, text) {
-    await telegramAdapter.sendMessage(
-      chatId,
-      `Ха-ха, я за тобой повторяю: ${text}`,
-    );
+  replyDelay: 3_000,
+
+  echoMessage(chatId, text) {
+    setTimeout(() => {
+      telegramAdapter.sendMessage(
+        chatId,
+        `Ха-ха, я за тобой повторяю: ${text}`,
+      );
+    }, this.replyDelay);
   },
 };
