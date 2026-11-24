@@ -1,5 +1,4 @@
 node_modules/
 .env
 .env.*
-/envVariables.mjs
 .DS_Store

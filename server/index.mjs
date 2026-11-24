@@ -1,7 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
-import { TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET } from '../envVariables.mjs';
 
 const port = Number(process.env.PORT || 3005);
 const app = new Hono();
@@ -41,7 +40,7 @@ app.get('/schedule', (context) => {
 
 app.post('/telegram/webhook', async (context) => {
   const secret = Buffer.from(context.req.header('X-Telegram-Bot-Api-Secret-Token') ?? '');
-  const expectedSecret = Buffer.from(TELEGRAM_WEBHOOK_SECRET);
+  const expectedSecret = Buffer.from(process.env.TELEGRAM_WEBHOOK_SECRET);
   if (secret.length !== expectedSecret.length || !timingSafeEqual(secret, expectedSecret)) {
     return context.json({ message: 'Forbidden' }, 403);
   }
@@ -54,14 +53,14 @@ app.post('/telegram/webhook', async (context) => {
 
 app.notFound((context) => context.json({ message: 'There is nothing here. Really...' }, 404));
 
-const url = "https://ohio-classes-write-girls.trycloudflare.com" + "/telegram/webhook"
+const url = new URL('/telegram/webhook', process.env.APP_URL).href;
 serve({ fetch: app.fetch, port }, async () => {
   console.log(`Сервер работает на порту ${port}`);
 
-  const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook`, {
+  const response = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/setWebhook`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url, secret_token: TELEGRAM_WEBHOOK_SECRET }),
+    body: JSON.stringify({ url, secret_token: process.env.TELEGRAM_WEBHOOK_SECRET }),
   });
   const result = await response.json();
   console.log('Регистрация webhook:', result);

@@ -45,7 +45,7 @@ telegramScheduleBot/
 - `getUpdates(offset)` выполняет запрос к `getUpdates` и возвращает массив `result`.
 - `sendMessage(chatId, text)` отправляет сообщение через `sendMessage`.
 
-Только этот слой знает URL Telegram API, токен, HTTP-методы, заголовки и формат тела запроса. Токен импортируется из корневого `envVariables.mjs`. Адаптер не формирует текст ответа и не управляет поллингом.
+Только этот слой знает URL Telegram API, токен, HTTP-методы, заголовки и формат тела запроса. Токен берётся из `process.env.TELEGRAM_BOT_TOKEN`. Локальные значения хранятся в корневом `.env`; запуск бота из корня проекта — `node --env-file-if-exists=.env telegramScheduleBot/index.mjs`. Адаптер не формирует текст ответа и не управляет поллингом.
 
 ## Связи между слоями
 
