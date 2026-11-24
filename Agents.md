@@ -22,7 +22,7 @@ server/
     index.mjs
 ```
 
-`src/index.mjs` — точка входа. Создаёт приложение Hono, подключает Telegram-контроллер через `app.route('/telegram', telegramController)`, регистрирует общий обработчик `notFound` и запускает сервер на `PORT` (по умолчанию `3005`). При запуске регистрирует webhook через `telegramAdapter.setWebhook()`.
+`src/index.mjs` — точка входа. Создаёт приложение Hono, подключает Telegram-контроллер через `app.route('/telegram', telegramController)`, регистрирует общий обработчик `notFound` и запускает сервер на `PORT` (по умолчанию `3005`). При запуске формирует URL webhook по пути `/telegram/webhook` относительно `APP_URL` и передаёт его в `telegramAdapter.setWebhook(url)`.
 
 ## Presentation
 
@@ -48,7 +48,7 @@ server/
 
 Объект `telegramAdapter` выполняет роль Data Access Layer и адаптирует приложение к Telegram API:
 
-- `setWebhook()` регистрирует webhook по адресу `/telegram/webhook` относительно `APP_URL` с секретом из `TELEGRAM_WEBHOOK_SECRET` и возвращает ответ Telegram.
+- `setWebhook(url)` регистрирует webhook по переданному URL с секретом из `TELEGRAM_WEBHOOK_SECRET` и возвращает ответ Telegram. URL формируется в `index.mjs`.
 - `sendMessage(chatId, text)` отправляет сообщение через `sendMessage`.
 
 Только этот слой знает URL Telegram API, токен, HTTP-методы, заголовки и формат тела исходящего запроса. Токен берётся из `process.env.TELEGRAM_BOT_TOKEN`. Локальные значения хранятся в `server/.env`; запуск из папки `server` — `npm start`. Адаптер не формирует текст ответа и не управляет HTTP-сервером.

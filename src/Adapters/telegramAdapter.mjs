@@ -1,8 +1,7 @@
 export const telegramAdapter = {
   baseUrl: `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`,
 
-  async setWebhook() {
-    const url = new URL('/telegram/webhook', process.env.APP_URL).href;
+  async setWebhook(url) {
     const response = await fetch(`${this.baseUrl}/setWebhook`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

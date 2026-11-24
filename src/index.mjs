@@ -12,6 +12,7 @@ app.notFound((context) => context.json({ message: 'There is nothing here. Really
 serve({ fetch: app.fetch, port }, async () => {
   console.log(`Сервер работает на порту ${port}`);
 
-  const result = await telegramAdapter.setWebhook();
+  const url = new URL('/telegram/webhook', process.env.APP_URL).href;
+  const result = await telegramAdapter.setWebhook(url);
   console.log('Регистрация webhook:', result);
 });
