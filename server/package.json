@@ -1,7 +1,8 @@
 {
   "private": true,
   "scripts": {
-    "start": "node --watch --inspect index.mjs"
+    "start": "node --watch --inspect index.mjs",
+    "tunnel": "cloudflared tunnel --url http://localhost:3005"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

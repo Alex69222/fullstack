@@ -1,5 +1,6 @@
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
+import { TELEGRAM_BOT_TOKEN } from '../token.mjs';
 
 const port = Number(process.env.PORT || 3005);
 const app = new Hono();
@@ -37,8 +38,24 @@ app.get('/schedule', (context) => {
   return response;
 });
 
+app.post('/telegram/webhook', async (context) => {
+  const body = await context.req.json();
+  console.log(JSON.stringify(body, null, 2));
+
+  return context.json({ ok: true });
+});
+
 app.notFound((context) => context.json({ message: 'There is nothing here. Really...' }, 404));
 
-serve({ fetch: app.fetch, port }, () => {
+const url = "https://ohio-classes-write-girls.trycloudflare.com" + "/telegram/webhook"
+serve({ fetch: app.fetch, port }, async () => {
   console.log(`Сервер работает на порту ${port}`);
+
+  const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
+  });
+  const result = await response.json();
+  console.log('Регистрация webhook:', result);
 });
