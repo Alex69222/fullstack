@@ -1,56 +1,62 @@
 # Архитектурный подход
 
-Приложение строится по принципу Separation of Concerns: каждый слой отвечает за свою часть работы. Используем три слоя — Presentation, Application и Adapters. Реализация простая: обычные JavaScript-объекты в отдельных ES-модулях `.mjs`.
+Приложение строится по принципу Separation of Concerns: каждый слой отвечает за свою часть работы. Используем три слоя — Presentation, Application и Adapters. Реализация простая: отдельные ES-модули `.mjs`, обычные JavaScript-объекты в Application и Adapters, экземпляр Hono в Presentation.
+
+## Работа с библиотеками
+
+- Перед выбором или изменением способа интеграции с библиотекой сверяйся с её актуальной официальной документацией через Context7 или официальный сайт.
+- Используй документированные способы подключения. Для маршрутов Hono экспортируй отдельный экземпляр `Hono` из Presentation и подключай его в `index.mjs` через `app.route()`. Не передавай основное приложение в функцию регистрации маршрутов.
+- Общий обработчик `notFound` регистрируй в основном приложении: Hono вызывает его только на верхнем уровне.
 
 ## Структура проекта
 
 ```text
-telegramScheduleBot/
-  Presentation/
-    presentation.mjs
-  Application/
-    application.mjs
-  Adapters/
-    telegramAdapter.mjs
-  index.mjs
+server/
+  src/
+    Presentation/
+      TelegramController.mjs
+    Application/
+      application.mjs
+    Adapters/
+      telegramAdapter.mjs
+    index.mjs
 ```
 
-`index.mjs` — точка входа. Импортирует `presentation` и вызывает `presentation.start()`.
+`src/index.mjs` — точка входа. Создаёт приложение Hono, подключает Telegram-контроллер через `app.route('/telegram', telegramController)`, регистрирует общий обработчик `notFound` и запускает сервер на `PORT` (по умолчанию `3005`). При запуске регистрирует webhook через `telegramAdapter.setWebhook()`.
 
 ## Presentation
 
-Объект `presentation` управляет поллингом и обработкой входящих обновлений:
+В `TelegramController.mjs` экземпляр Hono `telegramController` содержит маршруты Telegram и обрабатывает входящие обновления. Контроллеры в Presentation разделяются по областям логики приложения:
 
-- Запускает `setInterval`.
-- Хранит `interval` и `offset` в свойствах объекта. Текущее значение `interval` — `3_000` миллисекунд.
-- Получает обновления через `telegramAdapter.getUpdates(offset)`.
+- Регистрирует маршрут `POST /webhook` на собственном экземпляре Hono и экспортируется для подключения в основном приложении через `app.route('/telegram', telegramController)`.
+- Принимает обновления по итоговому адресу `POST /telegram/webhook` и проверяет заголовок `X-Telegram-Bot-Api-Secret-Token`.
 - Выводит каждый объект обновления через `JSON.stringify(update, null, 2)` с пустой строкой между объектами.
 - Извлекает `chatId` и `text` из входящего текстового сообщения и вызывает `application.echoMessage(chatId, text)`.
-- После обработки обновления устанавливает `offset = update.update_id + 1`, чтобы следующий запрос исключал уже прочитанные обновления.
+- Возвращает `{ ok: true }` после обработки обновления.
 
-В этом слое находятся таймер, обход обновлений и работа со структурой входящих данных Telegram. Формирование текста ответа относится к Application, а HTTP-запросы — к Adapters.
+В этом слое находятся регистрация маршрутов, проверка секрета webhook и работа со структурой входящих данных Telegram. Формирование текста ответа относится к Application, а исходящие HTTP-запросы — к Adapters.
 
 ## Application
 
 Объект `application` содержит методы, названные по смыслу пользовательских сценариев — use cases.
 
-Текущий сценарий — `echoMessage(chatId, text)`. Он формирует ответ `Ха-ха, я за тобой повторяю: ${text}` и отправляет его через `telegramAdapter.sendMessage(chatId, text)`.
+Текущий сценарий — `echoMessage(chatId, text)`. Он формирует ответ `Ха-ха, я за тобой повторяю: ${text}` и отправляет его через `telegramAdapter.sendMessage(chatId, text)` с задержкой `replyDelay = 3_000` миллисекунд.
 
-В Application сейчас только метод `echoMessage`. Здесь нет таймера, `offset`, получения и обхода обновлений, вывода в консоль или непосредственных HTTP-запросов. Сценарий получает нужные значения аргументами, а не целый объект Telegram Update.
+В Application сейчас только метод `echoMessage` и свойство `replyDelay`. Здесь нет HTTP-сервера, регистрации маршрутов, получения обновлений, вывода в консоль или непосредственных HTTP-запросов. Сценарий получает нужные значения аргументами, а не целый объект Telegram Update.
 
 ## Adapters
 
 Объект `telegramAdapter` выполняет роль Data Access Layer и адаптирует приложение к Telegram API:
 
-- `getUpdates(offset)` выполняет запрос к `getUpdates` и возвращает массив `result`.
+- `setWebhook()` регистрирует webhook по адресу `/telegram/webhook` относительно `APP_URL` с секретом из `TELEGRAM_WEBHOOK_SECRET` и возвращает ответ Telegram.
 - `sendMessage(chatId, text)` отправляет сообщение через `sendMessage`.
 
-Только этот слой знает URL Telegram API, токен, HTTP-методы, заголовки и формат тела запроса. Токен берётся из `process.env.TELEGRAM_BOT_TOKEN`. Локальные значения хранятся в корневом `.env`; запуск бота из корня проекта — `node --env-file-if-exists=.env telegramScheduleBot/index.mjs`. Адаптер не формирует текст ответа и не управляет поллингом.
+Только этот слой знает URL Telegram API, токен, HTTP-методы, заголовки и формат тела исходящего запроса. Токен берётся из `process.env.TELEGRAM_BOT_TOKEN`. Локальные значения хранятся в `server/.env`; запуск из папки `server` — `npm start`. Адаптер не формирует текст ответа и не управляет HTTP-сервером.
 
 ## Связи между слоями
 
-- `index.mjs` запускает Presentation.
-- Presentation вызывает Application для выполнения сценария и Adapters для получения обновлений.
+- `index.mjs` создаёт и запускает сервер, вызывает Presentation для подключения маршрутов и Adapters для регистрации webhook.
+- Presentation вызывает Application для выполнения сценария.
 - Application вызывает Adapters для отправки ответа.
 - Adapters не зависит от Presentation и Application.
 
