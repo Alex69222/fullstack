@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
-import { application } from '../Application/application.mjs';
+import { application } from '../application/application.mjs';
 
 export const telegramController = new Hono();
 
@@ -15,12 +15,7 @@ telegramController.post('/webhook', async (context) => {
   console.log(JSON.stringify(update, null, 2));
   console.log();
 
-  if (update.message?.text) {
-    application.echoMessage(
-      update.message.chat.id,
-      update.message.text,
-    );
-  }
+  application.processMessage(update);
 
   return context.json({ ok: true }, 200);
 });

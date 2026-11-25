@@ -1,7 +1,7 @@
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
-import { telegramAdapter } from './Adapters/telegramAdapter.mjs';
-import { telegramController } from './Presentation/TelegramController.mjs';
+import { telegramAdapter } from './adapters/telegram-adapter.mjs';
+import { telegramController } from './presentation/telegram-controller.mjs';
 
 const port = Number(process.env.PORT || 3000);
 const app = new Hono();

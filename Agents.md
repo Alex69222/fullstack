@@ -13,12 +13,12 @@
 ```text
 server/
   src/
-    Presentation/
-      TelegramController.mjs
-    Application/
+    presentation/
+      telegram-controller.mjs
+    application/
       application.mjs
-    Adapters/
-      telegramAdapter.mjs
+    adapters/
+      telegram-adapter.mjs
     index.mjs
 ```
 
@@ -26,7 +26,7 @@ server/
 
 ## Presentation
 
-В `TelegramController.mjs` экземпляр Hono `telegramController` содержит маршруты Telegram и обрабатывает входящие обновления. Контроллеры в Presentation разделяются по областям логики приложения:
+В `telegram-controller.mjs` экземпляр Hono `telegramController` содержит маршруты Telegram и обрабатывает входящие обновления. Контроллеры в Presentation разделяются по областям логики приложения:
 
 - Регистрирует маршрут `POST /webhook` на собственном экземпляре Hono и экспортируется для подключения в основном приложении через `app.route('/telegram', telegramController)`.
 - Принимает обновления по итоговому адресу `POST /telegram/webhook` и проверяет заголовок `X-Telegram-Bot-Api-Secret-Token`.
