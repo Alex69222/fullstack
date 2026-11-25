@@ -1,0 +1,37 @@
+@startuml development
+!include <C4/C4_Deployment>
+
+title Окружение разработки — Бот
+
+System_Ext(telegram, "Telegram", "Доставляет обновления и предоставляет Bot API")
+
+Deployment_Node(cloudflare, "Инфраструктура Cloudflare", "Cloudflare Tunnel") {
+  Container_Ext(publicEndpoint, "Публичный HTTPS-адрес", "Cloudflare Tunnel", "Адрес туннеля задаётся в APP_URL; принимает POST /telegram/webhook")
+}
+
+Deployment_Node(local, "Компьютер разработчика", "Локальное окружение") {
+  Container(tunnel, "Клиент туннеля", "cloudflared", "npm run tunnel: перенаправляет входящие запросы на localhost; порт читает из PORT в .env")
+
+  Deployment_Node(runtime, "Среда выполнения", "Node.js") {
+    Container(backend, "Бэкенд", "Hono / @hono/node-server", "npm start: src/index.mjs; читает PORT из .env, по умолчанию 3005; включены --watch и --inspect")
+  }
+}
+
+Rel(telegram, publicEndpoint, "Доставляет обновления: POST /telegram/webhook", "HTTPS / JSON")
+Rel(publicEndpoint, tunnel, "Передаёт запросы через туннель", "Cloudflare Tunnel")
+Rel(tunnel, backend, "Перенаправляет запросы на порт из PORT", "HTTP / localhost")
+Rel(backend, telegram, "Регистрирует публичный URL webhook и отправляет ответы", "HTTPS / Bot API")
+
+note right of backend
+  Настройки загружаются из server/.env:
+  APP_URL — публичный адрес туннеля
+  PORT — общий порт сервера и туннеля
+  TELEGRAM_BOT_TOKEN — токен бота
+  TELEGRAM_WEBHOOK_SECRET — секрет webhook
+
+  npm start и npm run tunnel читают PORT из .env.
+  Порт подставляется в адрес туннеля автоматически.
+end note
+
+SHOW_LEGEND()
+@enduml

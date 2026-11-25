@@ -1,0 +1,23 @@
+@startuml component
+!include <C4/C4_Component>
+
+title Компоненты бэкенда — Бот
+
+System_Ext(telegram, "Telegram", "Доставляет обновления и предоставляет Bot API")
+
+Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
+  Component(startup, "Инициализация сервера", "index.mjs / Hono / @hono/node-server", "Создаёт приложение, подключает контроллер, запускает сервер и формирует URL webhook")
+  Component(controller, "TelegramController — Presentation", "Hono", "POST /webhook: проверяет секрет, читает и выводит обновление, вызывает сценарий и возвращает HTTP 200")
+  Component(application, "Application", "JavaScript-объект", "echoMessage(chatId, text): формирует эхо-ответ и планирует отправку через 3 секунды")
+  Component(adapter, "TelegramAdapter — Adapters", "JavaScript-объект / fetch", "Хранит baseUrl и выполняет запросы setWebhook(url) и sendMessage(chatId, text)")
+}
+
+Rel(startup, controller, "Подключает маршруты к /telegram", "app.route")
+Rel(startup, adapter, "Регистрирует webhook при запуске", "setWebhook(url)")
+Rel(telegram, controller, "Доставляет обновления: POST /telegram/webhook", "HTTPS / JSON")
+Rel(controller, application, "Передаёт chatId и text", "echoMessage(chatId, text)")
+Rel(application, adapter, "Отправляет ответ после задержки", "sendMessage(chatId, text)")
+Rel(adapter, telegram, "Регистрирует webhook и отправляет сообщения", "HTTPS / Bot API")
+
+SHOW_LEGEND()
+@enduml

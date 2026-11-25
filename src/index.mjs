@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { telegramAdapter } from './Adapters/telegramAdapter.mjs';
 import { telegramController } from './Presentation/TelegramController.mjs';
 
-const port = Number(process.env.PORT || 3005);
+const port = Number(process.env.PORT || 3000);
 const app = new Hono();
 
 app.route('/telegram', telegramController);

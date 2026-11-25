@@ -1,0 +1,18 @@
+@startuml container
+!include <C4/C4_Container>
+
+title Контейнеры — Бот
+
+Person(user, "Пользователь", "Общается с ботом в Telegram")
+System_Ext(telegram, "Telegram", "Доставляет обновления и предоставляет Bot API")
+
+System_Boundary(bot, "Бот") {
+  Container(backend, "Бэкенд", "Node.js / Hono / JavaScript ES-модули", "Один процесс: HTTP-сервер, обработка webhook и отправка эхо-ответов")
+}
+
+Rel(user, telegram, "Отправляет сообщения и читает ответы")
+Rel(telegram, backend, "Доставляет обновления: POST /telegram/webhook", "HTTPS / JSON")
+Rel(backend, telegram, "Регистрирует webhook: setWebhook; отправляет ответы: sendMessage", "HTTPS / Bot API")
+
+SHOW_LEGEND()
+@enduml

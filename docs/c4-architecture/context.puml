@@ -1,0 +1,15 @@
+@startuml context
+!include <C4/C4_Context>
+
+title Контекст системы — Бот
+
+Person(user, "Пользователь", "Отправляет сообщения боту в Telegram")
+System(bot, "Бот", "Принимает обновления и отвечает повторением текста сообщения")
+System_Ext(telegram, "Telegram", "Передаёт сообщения пользователей и предоставляет Bot API")
+
+Rel(user, telegram, "Отправляет сообщения и читает ответы")
+Rel(telegram, bot, "Доставляет обновления через webhook", "HTTPS / JSON")
+Rel(bot, telegram, "Регистрирует webhook и отправляет ответы", "HTTPS / Bot API")
+
+SHOW_LEGEND()
+@enduml
