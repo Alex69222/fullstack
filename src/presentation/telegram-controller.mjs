@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
-import { application } from '../application/application.mjs';
+import { telegramAdapter } from '../adapters/telegram-adapter.mjs';
+import { handleBotUpdate } from './bot-update-handler.mjs';
 
 export const telegramController = new Hono();
 
@@ -15,7 +16,18 @@ telegramController.post('/webhook', async (context) => {
   console.log(JSON.stringify(update, null, 2));
   console.log();
 
-  application.processMessage(update);
+  const chatId = update?.message?.chat?.id;
+  const location = update?.message?.location;
+
+  await handleBotUpdate({
+    chatId,
+    text: update?.message?.text,
+    userFirstName: update?.message?.from?.first_name,
+    location: location
+      ? { latitude: location.latitude, longitude: location.longitude }
+      : undefined,
+    reply: (text) => telegramAdapter.sendMessage(chatId, text),
+  });
 
   return context.json({ ok: true }, 200);
 });

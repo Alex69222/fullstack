@@ -3,16 +3,25 @@
 
 title Контейнеры — Бот
 
-Person(user, "Пользователь", "Общается с ботом в Telegram")
+Person(user, "Пользователь", "Выбирает место и узнаёт текущую погоду через бота")
 System_Ext(telegram, "Telegram", "Доставляет обновления и предоставляет Bot API")
+System_Ext(weatherApi, "Open-Meteo", "Предоставляет текущие погодные условия по координатам")
+System_Ext(geocodingApi, "Nominatim", "Определяет страну и город по координатам")
 
 System_Boundary(bot, "Бот") {
-  Container(backend, "Бэкенд", "Node.js / Hono / JavaScript ES-модули", "Один процесс: HTTP-сервер, обработка webhook и отправка эхо-ответов")
+  Container(backend, "Бэкенд", "Node.js / Hono / JavaScript ES-модули", "Обрабатывает webhook и команды, хранит геолокации в памяти процесса, получает и отправляет погоду")
 }
 
-Rel(user, telegram, "Отправляет сообщения и читает ответы")
+Rel(user, telegram, "Отправляет команды и геолокацию, читает ответы")
 Rel(telegram, backend, "Доставляет обновления: POST /telegram/webhook", "HTTPS / JSON")
 Rel(backend, telegram, "Регистрирует webhook: setWebhook; отправляет ответы: sendMessage", "HTTPS / Bot API")
+Rel(backend, weatherApi, "Запрашивает текущую погоду по сохранённым координатам", "HTTPS / JSON")
+Rel(backend, geocodingApi, "Определяет название места в фоне после сохранения координат", "HTTPS / JSON")
+
+note right of backend
+  usersRepository хранит координаты и название места
+  во внутреннем Map этого же процесса.
+end note
 
 SHOW_LEGEND()
 @enduml

@@ -4,6 +4,8 @@
 title Окружение разработки — Бот
 
 System_Ext(telegram, "Telegram", "Доставляет обновления и предоставляет Bot API")
+System_Ext(weatherApi, "Open-Meteo", "api.open-meteo.com: текущая погода")
+System_Ext(geocodingApi, "Nominatim", "nominatim.openstreetmap.org: обратное геокодирование")
 
 Deployment_Node(cloudflare, "Инфраструктура Cloudflare", "Cloudflare Tunnel") {
   Container_Ext(publicEndpoint, "Публичный HTTPS-адрес", "Cloudflare Tunnel", "Адрес туннеля задаётся в APP_URL; принимает POST /telegram/webhook")
@@ -13,7 +15,7 @@ Deployment_Node(local, "Компьютер разработчика", "Лока�
   Container(tunnel, "Клиент туннеля", "cloudflared", "npm run tunnel: перенаправляет входящие запросы на localhost; порт читает из PORT в .env")
 
   Deployment_Node(runtime, "Среда выполнения", "Node.js") {
-    Container(backend, "Бэкенд", "Hono / @hono/node-server", "npm start: src/index.mjs; читает PORT из .env, по умолчанию 3005; включены --watch и --inspect")
+    Container(backend, "Бэкенд", "Hono / @hono/node-server", "npm start: src/index.mjs; webhook, команды бота и сценарии; геолокации хранятся в памяти процесса")
   }
 }
 
@@ -21,16 +23,25 @@ Rel(telegram, publicEndpoint, "Доставляет обновления: POST /
 Rel(publicEndpoint, tunnel, "Передаёт запросы через туннель", "Cloudflare Tunnel")
 Rel(tunnel, backend, "Перенаправляет запросы на порт из PORT", "HTTP / localhost")
 Rel(backend, telegram, "Регистрирует публичный URL webhook и отправляет ответы", "HTTPS / Bot API")
+Rel(backend, weatherApi, "Запрашивает погоду напрямую", "HTTPS / JSON")
+Rel(backend, geocodingApi, "Определяет страну и город в фоне напрямую", "HTTPS / JSON")
 
 note right of backend
   Настройки загружаются из server/.env:
   APP_URL — публичный адрес туннеля
-  PORT — общий порт сервера и туннеля
+  PORT — порт сервера; по умолчанию 3000
   TELEGRAM_BOT_TOKEN — токен бота
   TELEGRAM_WEBHOOK_SECRET — секрет webhook
 
-  npm start и npm run tunnel читают PORT из .env.
-  Порт подставляется в адрес туннеля автоматически.
+  npm start включает ""--watch"", ""--inspect""
+  и ""--experimental-network-inspection"".
+
+  npm run tunnel читает PORT из .env
+  и подставляет его в адрес localhost.
+  Для туннеля PORT задаётся явно.
+
+  Cloudflare Tunnel принимает входящие webhook.
+  Исходящие запросы к API выполняет сам Node.js.
 end note
 
 SHOW_LEGEND()

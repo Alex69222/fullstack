@@ -4,20 +4,51 @@
 title Компоненты бэкенда — Бот
 
 System_Ext(telegram, "Telegram", "Доставляет обновления и предоставляет Bot API")
+System_Ext(weatherApi, "Open-Meteo", "Предоставляет текущую погоду")
+System_Ext(geocodingApi, "Nominatim", "Определяет место по координатам")
 
 Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
-  Component(startup, "Инициализация сервера", "index.mjs / Hono / @hono/node-server", "Создаёт приложение, подключает контроллер, запускает сервер и формирует URL webhook")
-  Component(controller, "TelegramController — Presentation", "Hono", "POST /webhook: проверяет секрет, читает и выводит обновление, вызывает сценарий и возвращает HTTP 200")
-  Component(application, "Application", "JavaScript-объект", "echoMessage(chatId, text): формирует эхо-ответ и планирует отправку через 3 секунды")
-  Component(adapter, "TelegramAdapter — Adapters", "JavaScript-объект / fetch", "Хранит baseUrl и выполняет запросы setWebhook(url) и sendMessage(chatId, text)")
+  Component(startup, "Инициализация сервера", "index.mjs / Hono / @hono/node-server", "Подключает маршруты и notFound, запускает сервер, формирует URL webhook")
+
+  Boundary(presentationLayer, "Presentation", "слой") {
+    Component(controller, "Telegram Controller", "telegram-controller.mjs / Hono", "Проверяет секрет, читает и логирует Update, преобразует его в общий формат и предоставляет reply")
+    Component(handler, "Bot Update Handler", "bot-update-handler.mjs", "Очищает текст через trim, обрабатывает координаты и внутренний botCommands, отвечает через reply")
+    Component(messages, "Bot Messages", "bot-messages.mjs", "Формирует тексты, описание погоды с эмодзи и местным временем; скрывает пустое место и нулевой дождь")
+    Component(descriptions, "Weather Descriptions", "weather-descriptions.mjs", "Сопоставляет weather_code с описанием и эмодзи")
+  }
+
+  Boundary(applicationLayer, "Application", "слой") {
+    Component(application, "Сценарии приложения", "application.mjs", "getWeather возвращает данные; setUserLocation сохраняет координаты; enrichUserLocation дополняет название в фоне")
+  }
+
+  Boundary(adaptersLayer, "Adapters", "слой") {
+    Component(adapter, "Telegram Adapter", "telegram-adapter.mjs / fetch", "Регистрирует webhook с секретом и отправляет готовый текст в Telegram")
+    Component(weatherClient, "Weather API Client", "weather-api-client.mjs / fetch", "Запрашивает текущую погоду по координатам с timezone=auto")
+    Component(geoClient, "Reverse Geo API", "reverse-geo-api.mjs / fetch", "Запрашивает адрес по координатам на русском языке")
+    Component(storage, "Users Repository", "in-memory-database.mjs / внутренний Map", "Асинхронные getLocation и setLocation; хранит координаты и название по chatId; отклоняет устаревшее дополнение")
+  }
 }
 
 Rel(startup, controller, "Подключает маршруты к /telegram", "app.route")
 Rel(startup, adapter, "Регистрирует webhook при запуске", "setWebhook(url)")
 Rel(telegram, controller, "Доставляет обновления: POST /telegram/webhook", "HTTPS / JSON")
-Rel(controller, application, "Передаёт chatId и text", "echoMessage(chatId, text)")
-Rel(application, adapter, "Отправляет ответ после задержки", "sendMessage(chatId, text)")
+Rel(controller, handler, "Передаёт сообщение общего формата и reply", "handleBotUpdate")
+Rel(controller, adapter, "Отправляет готовые ответы через reply", "sendMessage")
+Rel(handler, application, "Получает погоду и сохраняет координаты", "getWeather / setUserLocation")
+Rel(handler, messages, "Формирует текст ответа")
+Rel(messages, descriptions, "Получает описание и эмодзи", "weather_code")
+Rel(application, storage, "Читает и сохраняет геолокацию", "getLocation / setLocation")
+Rel(application, weatherClient, "Получает текущую погоду", "getForecast")
+Rel(application, geoClient, "Определяет название места в фоне", "reverseGeolocation")
 Rel(adapter, telegram, "Регистрирует webhook и отправляет сообщения", "HTTPS / Bot API")
+Rel(weatherClient, weatherApi, "Запрашивает погоду", "HTTPS / JSON")
+Rel(geoClient, geocodingApi, "Передаёт координаты", "HTTPS / JSON")
+
+note right of handler
+  Общий формат: chatId, text, userFirstName, location, reply.
+  reply — функция, переданная контроллером.
+  Обработчик и тексты не зависят от Telegram API.
+end note
 
 SHOW_LEGEND()
 @enduml
