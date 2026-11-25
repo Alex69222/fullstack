@@ -10,6 +10,7 @@ export const weatherApiClient = {
       'temperature_2m,rain,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m',
     );
     url.searchParams.set('wind_speed_unit', 'ms');
+    url.searchParams.set('timezone', 'auto');
 
     const response = await fetch(url);
     return response.json();

@@ -1,6 +1,8 @@
 import { telegramAdapter } from '../adapters/telegram-adapter.mjs';
 import { UserLocation } from '../adapters/in-memory-database.mjs';
 import { weatherApiClient } from '../adapters/weather-api-client.mjs';
+import { reverseGeoApi } from '../adapters/reverse-geo-api.mjs';
+import { weatherDescriptions } from './weather-descriptions.mjs';
 
 export const application = {
   processMessage(update) {
@@ -32,7 +34,18 @@ export const application = {
 
   setUserLocation(chatId, location) {
     const hasLocation = UserLocation.has(chatId);
-    UserLocation.set(chatId, location);
+    const userLocation = { ...location, location: '' };
+    UserLocation.set(chatId, userLocation);
+
+    reverseGeoApi.reverseGeolocation(location.longitude, location.latitude)
+      .then((result) => {
+        userLocation.location = [result.address?.country, result.address?.city]
+          .filter(Boolean)
+          .join(', ');
+      })
+      .catch(() => {
+        // При ошибке геокодирования продолжаем использовать только координаты.
+      });
 
     const message = hasLocation
       ? 'Обновили интересующую тебя геолокацию. Теперь сможешь узнавать, какая там погода.'
@@ -59,7 +72,25 @@ export const application = {
       }
 
       const forecast = await weatherApiClient.getForecast(location.longitude, location.latitude);
-      return telegramAdapter.sendMessage(chatId, JSON.stringify(forecast));
+      const { current } = forecast;
+      const { emoji, description } = weatherDescriptions[current.weather_code];
+      const time = current.time.split('T')[1];
+      const message = [
+        ...(location.location ? [`📍 ${location.location}`, ''] : []),
+        `${emoji} ${description}`,
+        '',
+        `🌡️ Температура: ${current.temperature_2m} °C`,
+        `🧣 Ощущается как: ${current.apparent_temperature} °C`,
+        `💨 Ветер: ${current.wind_speed_10m} м/с`,
+        `💧 Влажность: ${current.relative_humidity_2m}%`,
+        ...(current.rain > 0
+          ? [`🌧️ Дождь за последние ${current.interval / 60} мин: ${current.rain} мм`]
+          : []),
+        '',
+        `🕒 Данные на ${time} по местному времени (${forecast.timezone_abbreviation})`,
+      ].join('\n');
+
+      return telegramAdapter.sendMessage(chatId, message);
     },
 
     joke(chatId, text) {

@@ -1,7 +1,7 @@
 {
   "private": true,
   "scripts": {
-    "start": "node --env-file-if-exists=.env --watch --inspect src/index.mjs",
+    "start": "node --env-file-if-exists=.env --watch --inspect --experimental-network-inspection src/index.mjs",
     "tunnel": "cloudflared tunnel --url http://localhost:$(node --env-file-if-exists=.env -p 'process.env.PORT')"
   },
   "dependencies": {
