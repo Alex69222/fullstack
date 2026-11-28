@@ -15,6 +15,7 @@ import { botMessagesPresenter } from './utils/bot-messages-presenter.mjs';
 import { weatherPresenter } from './utils/weather-presenter.mjs';
 import { jokePresenter } from './utils/joke-presenter.mjs';
 import { factPresenter } from './utils/fact-presenter.mjs';
+import { dogPresenter } from './utils/dog-presenter.mjs';
 
 const useCaseHandlers = new Map([
   [
@@ -40,7 +41,7 @@ const useCaseHandlers = new Map([
   ],
   [
     commands.dog,
-    ({ chatId }) => showDogPictureUseCase.handle(chatId),
+    ({ chatId }) => showDogPictureUseCase.handle(chatId, dogPresenter.pictureKeyboard()),
   ],
 ]);
 
@@ -89,6 +90,13 @@ const callbackHandlers = new Map([
     factPresenter.nextFactButton().callback_data,
     {
       handler: ({ chatId, messageId }) => factUseCase.tellRandomFact(chatId, messageId),
+    },
+  ],
+  [
+    dogPresenter.nextDogButton().callback_data,
+    {
+      handler: ({ chatId, messageId }) =>
+        showDogPictureUseCase.handle(chatId, dogPresenter.pictureKeyboard(), messageId),
     },
   ],
 ]);

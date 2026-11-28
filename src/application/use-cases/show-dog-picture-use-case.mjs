@@ -3,10 +3,18 @@ import { telegramAdapter } from '../../adapters/telegram-adapter.mjs';
 import { userScenarioRepository } from '../../adapters/database/user-scenario-repository.mjs';
 
 export const showDogPictureUseCase = {
-  async handle(chatId) {
-    await userScenarioRepository.setScenario(chatId, undefined);
+  async handle(chatId, keyboard, messageId) {
+    if (messageId === undefined) {
+      await userScenarioRepository.setScenario(chatId, undefined);
+    }
 
     const imageUrl = await dogApiClient.getRandomImage();
-    await telegramAdapter.sendPhoto(chatId, imageUrl);
+
+    if (messageId !== undefined) {
+      await telegramAdapter.editMessagePhoto(chatId, messageId, imageUrl, keyboard);
+      return;
+    }
+
+    await telegramAdapter.sendPhoto(chatId, imageUrl, keyboard);
   },
 };

@@ -25,14 +25,29 @@ export const telegramAdapter = {
     });
   },
 
-  async sendPhoto(chatId, photoUrl) {
+  async sendPhoto(chatId, photoUrl, keyboard) {
     await fetch(`${this.baseUrl}/sendPhoto`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         chat_id: chatId,
         photo: photoUrl,
-        reply_markup: { remove_keyboard: true },
+        reply_markup: keyboard
+          ? { inline_keyboard: keyboard }
+          : { remove_keyboard: true },
+      }),
+    });
+  },
+
+  async editMessagePhoto(chatId, messageId, photoUrl, keyboard) {
+    await fetch(`${this.baseUrl}/editMessageMedia`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        message_id: messageId,
+        media: { type: 'photo', media: photoUrl },
+        reply_markup: { inline_keyboard: keyboard },
       }),
     });
   },
