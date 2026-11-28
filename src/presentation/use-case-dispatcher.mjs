@@ -41,7 +41,7 @@ const useCaseHandlers = new Map([
   ],
   [
     commands.dog,
-    ({ chatId }) => showDogPictureUseCase.handle(chatId, dogPresenter.pictureKeyboard()),
+    ({ chatId }) => showDogPictureUseCase.handle(chatId),
   ],
 ]);
 
@@ -95,8 +95,7 @@ const callbackHandlers = new Map([
   [
     dogPresenter.nextDogButton().callback_data,
     {
-      handler: ({ chatId, messageId }) =>
-        showDogPictureUseCase.handle(chatId, dogPresenter.pictureKeyboard(), messageId),
+      handler: ({ chatId, messageId }) => showDogPictureUseCase.handle(chatId, messageId),
     },
   ],
 ]);
