@@ -26,7 +26,7 @@ const useCaseHandlers = new Map([
   [
     commands.convert,
     ({ chatId, text }, initialCall) =>
-      convertCurrencyUseCase(chatId, getCurrencyCode(text) ?? text, initialCall),
+      convertCurrencyUseCase.handle(chatId, getCurrencyCode(text) ?? text, initialCall),
   ],
   [
     commands.joke,

@@ -6,75 +6,77 @@ import { commands } from '../commands.mjs';
 
 export const availableCurrencies = ['USD', 'EUR', 'RUB', 'GBP', 'CNY'];
 
-const askSourceCurrency = (chatId) => {
-  const { text, keyboard } = convertCurrencyPresenter.sourceCurrencySelection(availableCurrencies);
-  telegramAdapter.sendMessage(chatId, text, keyboard);
-};
+export const convertCurrencyUseCase = {
+  async handle(chatId, text, initialCall) {
+    if (initialCall) {
+      await userScenarioRepository.setScenario(chatId, {
+        scenario: commands.convert,
+        step: 'from',
+        data: {},
+      });
 
-const askTargetCurrency = (chatId, { fromCurrency }) => {
-  const targetCurrencies = availableCurrencies.filter((currency) => currency !== fromCurrency);
-  const { text, keyboard } = convertCurrencyPresenter.targetCurrencySelection(targetCurrencies);
-  telegramAdapter.sendMessage(chatId, text, keyboard);
-};
-
-export const convertCurrencyUseCase = async (chatId, text, initialCall) => {
-  if (initialCall) {
-    await userScenarioRepository.setScenario(chatId, {
-      scenario: commands.convert,
-      step: 'from',
-      data: {},
-    });
-
-    askSourceCurrency(chatId);
-    return;
-  }
-
-  const state = await userScenarioRepository.getScenario(chatId);
-
-  if (state?.step === 'from') {
-    if (!availableCurrencies.includes(text)) {
-      askSourceCurrency(chatId);
+      this.askSourceCurrency(chatId);
       return;
     }
 
-    await userScenarioRepository.setScenario(chatId, {
-      ...state,
-      step: 'to',
-      data: { ...state.data, from: text },
-    });
+    const state = await userScenarioRepository.getScenario(chatId);
 
-    askTargetCurrency(chatId, { fromCurrency: text });
-  }
+    if (state?.step === 'from') {
+      if (!availableCurrencies.includes(text)) {
+        this.askSourceCurrency(chatId);
+        return;
+      }
 
-  if (state?.step === 'to') {
-    if (!availableCurrencies.includes(text) || text === state.data.from) {
-      askTargetCurrency(chatId, { fromCurrency: state.data.from });
-      return;
+      await userScenarioRepository.setScenario(chatId, {
+        ...state,
+        step: 'to',
+        data: { ...state.data, from: text },
+      });
+
+      this.askTargetCurrency(chatId, { fromCurrency: text });
     }
 
-    await userScenarioRepository.setScenario(chatId, {
-      ...state,
-      step: 'amount',
-      data: { ...state.data, to: text },
-    });
+    if (state?.step === 'to') {
+      if (!availableCurrencies.includes(text) || text === state.data.from) {
+        this.askTargetCurrency(chatId, { fromCurrency: state.data.from });
+        return;
+      }
 
-    telegramAdapter.sendMessage(chatId, convertCurrencyPresenter.amountInput());
-  }
+      await userScenarioRepository.setScenario(chatId, {
+        ...state,
+        step: 'amount',
+        data: { ...state.data, to: text },
+      });
 
-  if (state?.step === 'amount') {
-    const amount = Number(text);
-
-    if (!Number.isFinite(amount) || amount < 0.1) {
       telegramAdapter.sendMessage(chatId, convertCurrencyPresenter.amountInput());
-      return;
     }
 
-    const { rate } = await frankfurterApiClient.getRate(state.data.from, state.data.to);
-    const result = amount * rate;
-    await userScenarioRepository.setScenario(chatId, undefined);
-    telegramAdapter.sendMessage(
-      chatId,
-      convertCurrencyPresenter.conversionResult(amount, state.data.from, state.data.to, result),
-    );
-  }
+    if (state?.step === 'amount') {
+      const amount = Number(text);
+
+      if (!Number.isFinite(amount) || amount < 0.1) {
+        telegramAdapter.sendMessage(chatId, convertCurrencyPresenter.amountInput());
+        return;
+      }
+
+      const { rate } = await frankfurterApiClient.getRate(state.data.from, state.data.to);
+      const result = amount * rate;
+      await userScenarioRepository.setScenario(chatId, undefined);
+      telegramAdapter.sendMessage(
+        chatId,
+        convertCurrencyPresenter.conversionResult(amount, state.data.from, state.data.to, result),
+      );
+    }
+  },
+
+  askSourceCurrency(chatId) {
+    const { text, keyboard } = convertCurrencyPresenter.sourceCurrencySelection(availableCurrencies);
+    telegramAdapter.sendMessage(chatId, text, keyboard);
+  },
+
+  askTargetCurrency(chatId, { fromCurrency }) {
+    const targetCurrencies = availableCurrencies.filter((currency) => currency !== fromCurrency);
+    const { text, keyboard } = convertCurrencyPresenter.targetCurrencySelection(targetCurrencies);
+    telegramAdapter.sendMessage(chatId, text, keyboard);
+  },
 };

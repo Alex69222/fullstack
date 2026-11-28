@@ -7,15 +7,6 @@ import { weatherPresenter } from '../../presentation/utils/weather-presenter.mjs
 import { commands } from '../commands.mjs';
 
 export const requestWeatherUseCase = {
-  async requestLocation(chatId) {
-    await userScenarioRepository.setScenario(chatId, {
-      scenario: commands.weather,
-      step: 'waitingForLocation',
-    });
-
-    telegramAdapter.sendMessage(chatId, weatherPresenter.locationRequired());
-  },
-
   async handle(chatId, location, initialCall) {
     if (initialCall) {
       await userScenarioRepository.setScenario(chatId, {
@@ -68,5 +59,14 @@ export const requestWeatherUseCase = {
       weatherPresenter.weather({ forecast, location: userLocation.location }),
       [[weatherPresenter.changeLocationButton()]],
     );
+  },
+
+  async requestLocation(chatId) {
+    await userScenarioRepository.setScenario(chatId, {
+      scenario: commands.weather,
+      step: 'waitingForLocation',
+    });
+
+    telegramAdapter.sendMessage(chatId, weatherPresenter.locationRequired());
   },
 };
