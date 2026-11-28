@@ -34,28 +34,37 @@ const useCaseHandlers = new Map([
 const messageHandlers = new Map(
   [...useCaseHandlers].map(([command, handler]) => [
     `/${command}`,
-    (message) => handler(message, true),
+    { handler: (message) => handler(message, true) },
   ]),
 );
 
 messageHandlers.set(
   botMessagesPresenter.changeLocationButton(),
-  ({ chatId }) => requestWeatherLocation(chatId),
+  { handler: ({ chatId }) => requestWeatherLocation(chatId) },
 );
 
 messageHandlers.set(
   botMessagesPresenter.randomJokeButton(),
-  ({ chatId }) => jokeUseCase.tellRandomJoke(chatId),
+  {
+    requiredScenario: commands.joke,
+    handler: ({ chatId }) => jokeUseCase.tellRandomJoke(chatId),
+  },
 );
 
 messageHandlers.set(
   botMessagesPresenter.selectJokeCategoryButton(),
-  ({ chatId }) => jokeUseCase.getCategories(chatId),
+  {
+    requiredScenario: commands.joke,
+    handler: ({ chatId }) => jokeUseCase.getCategories(chatId),
+  },
 );
 
 messageHandlers.set(
   botMessagesPresenter.anotherJokeByCategoryButton(),
-  ({ chatId }) => jokeUseCase.tellJokeByCategory(chatId),
+  {
+    requiredScenario: commands.joke,
+    handler: ({ chatId }) => jokeUseCase.tellJokeByCategory(chatId),
+  },
 );
 
 export const useCaseDispatcher = async (body) => {
@@ -65,14 +74,17 @@ export const useCaseDispatcher = async (body) => {
   const username = body?.message?.from?.first_name;
   const message = { chatId, text, location, username };
 
-  const messageHandler = messageHandlers.get(text);
+  const state = await userScenarioRepository.getScenario(chatId);
+  const action = messageHandlers.get(text);
 
-  if (messageHandler) {
-    messageHandler(message);
+  if (
+    action &&
+    (action.requiredScenario === undefined || action.requiredScenario === state?.scenario)
+  ) {
+    await action.handler(message);
     return;
   }
 
-  const state = await userScenarioRepository.getScenario(chatId);
   const useCaseHandler = useCaseHandlers.get(state?.scenario);
 
   if (useCaseHandler) {
