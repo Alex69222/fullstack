@@ -74,6 +74,12 @@ export const botMessagesPresenter = {
     ].join('\n');
   },
 
+  joke({ type, joke, setup, delivery }) {
+    return type === 'single'
+      ? joke
+      : `${setup}\n\n${delivery}`;
+  },
+
   echo(text) {
     return `Ха-ха, я за тобой повторяю: ${text}`;
   },

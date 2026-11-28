@@ -27,7 +27,7 @@ const useCaseHandlers = new Map([
   ],
   [
     commands.joke,
-    ({ chatId, text }, initialCall) => jokeUseCase(chatId, text, initialCall),
+    ({ chatId, text }, initialCall) => jokeUseCase.tellJoke(chatId, text, initialCall),
   ],
 ]);
 
