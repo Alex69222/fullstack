@@ -1,8 +1,7 @@
 import { telegramAdapter } from '../../adapters/telegram-adapter.mjs';
-import { currencyExchangeRepository } from '../../adapters/database/user-currency-exchange-state-repository.mjs';
 import { userScenarioRepository } from '../../adapters/database/user-scenario-repository.mjs';
 import { convertCurrencyAdapter } from '../../adapters/convert-currency-adapter.mjs';
-import { botMessagesPresenter } from '../../presentation/bot-messages-presenter.mjs';
+import { botMessagesPresenter } from '../../presentation/utils/bot-messages-presenter.mjs';
 import { scenarios } from '../scenarios.mjs';
 
 export const availableCurrencies = ['USD', 'EUR', 'RUB', 'GBP', 'CNY'];
@@ -12,22 +11,25 @@ const askSourceCurrency = (chatId) => {
   telegramAdapter.sendMessage(chatId, text, keyboard);
 };
 
-const askTargetCurrency = (chatId, fromCurrency) => {
+const askTargetCurrency = (chatId, { fromCurrency }) => {
   const targetCurrencies = availableCurrencies.filter((currency) => currency !== fromCurrency);
   const { text, keyboard } = botMessagesPresenter.targetCurrencySelection(targetCurrencies);
   telegramAdapter.sendMessage(chatId, text, keyboard);
 };
 
-export const convertCurrencyUseCase = async (chatId, text, isStart) => {
-  if (isStart) {
-    await userScenarioRepository.setScenario(chatId, scenarios.convert);
-    await currencyExchangeRepository.setExchangeState(chatId, { step: 'from' });
+export const convertCurrencyUseCase = async (chatId, text, initialCall) => {
+  if (initialCall) {
+    await userScenarioRepository.setScenario(chatId, {
+      scenario: scenarios.convert,
+      step: 'from',
+      data: {},
+    });
 
     askSourceCurrency(chatId);
     return;
   }
 
-  const state = await currencyExchangeRepository.getExchangeState(chatId);
+  const state = await userScenarioRepository.getScenario(chatId);
 
   if (state?.step === 'from') {
     if (!availableCurrencies.includes(text)) {
@@ -35,25 +37,25 @@ export const convertCurrencyUseCase = async (chatId, text, isStart) => {
       return;
     }
 
-    await currencyExchangeRepository.setExchangeState(chatId, {
+    await userScenarioRepository.setScenario(chatId, {
       ...state,
       step: 'to',
-      from: text,
+      data: { ...state.data, from: text },
     });
 
-    askTargetCurrency(chatId, text);
+    askTargetCurrency(chatId, { fromCurrency: text });
   }
 
   if (state?.step === 'to') {
-    if (!availableCurrencies.includes(text) || text === state.from) {
-      askTargetCurrency(chatId, state.from);
+    if (!availableCurrencies.includes(text) || text === state.data.from) {
+      askTargetCurrency(chatId, { fromCurrency: state.data.from });
       return;
     }
 
-    await currencyExchangeRepository.setExchangeState(chatId, {
+    await userScenarioRepository.setScenario(chatId, {
       ...state,
       step: 'amount',
-      to: text,
+      data: { ...state.data, to: text },
     });
 
     telegramAdapter.sendMessage(chatId, botMessagesPresenter.amountInput());
@@ -67,12 +69,12 @@ export const convertCurrencyUseCase = async (chatId, text, isStart) => {
       return;
     }
 
-    const { rate } = await convertCurrencyAdapter.getRate(state.from, state.to);
+    const { rate } = await convertCurrencyAdapter.getRate(state.data.from, state.data.to);
     const result = amount * rate;
     await userScenarioRepository.setScenario(chatId, undefined);
     telegramAdapter.sendMessage(
       chatId,
-      botMessagesPresenter.conversionResult(amount, state.from, state.to, result),
+      botMessagesPresenter.conversionResult(amount, state.data.from, state.data.to, result),
     );
   }
 };
