@@ -27,7 +27,7 @@ const useCaseHandlers = new Map([
   ],
   [
     commands.joke,
-    ({ chatId, text }, initialCall) => jokeUseCase.tellJoke(chatId, text, initialCall),
+    ({ chatId, text }, initialCall) => jokeUseCase.handle(chatId, text, initialCall),
   ],
 ]);
 
@@ -41,6 +41,21 @@ const messageHandlers = new Map(
 messageHandlers.set(
   botMessagesPresenter.changeLocationButton(),
   ({ chatId }) => requestWeatherLocation(chatId),
+);
+
+messageHandlers.set(
+  botMessagesPresenter.randomJokeButton(),
+  ({ chatId }) => jokeUseCase.tellRandomJoke(chatId),
+);
+
+messageHandlers.set(
+  botMessagesPresenter.selectJokeCategoryButton(),
+  ({ chatId }) => jokeUseCase.getCategories(chatId),
+);
+
+messageHandlers.set(
+  botMessagesPresenter.anotherJokeByCategoryButton(),
+  ({ chatId }) => jokeUseCase.tellJokeByCategory(chatId),
 );
 
 export const useCaseDispatcher = async (body) => {
