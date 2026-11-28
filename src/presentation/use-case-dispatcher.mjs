@@ -5,6 +5,7 @@ import {
   requestWeatherLocation,
 } from '../application/use-cases/request-weather-use-case.mjs';
 import { convertCurrencyUseCase } from '../application/use-cases/convert-currency-use-case.mjs';
+import { jokeUseCase } from '../application/use-cases/joke-use-case.mjs';
 import { scenarios } from '../application/scenarios.mjs';
 import { userScenarioRepository } from '../adapters/database/user-scenario-repository.mjs';
 import { getCurrencyCode } from './utils/currency-presenter.mjs';
@@ -23,6 +24,10 @@ const scenarioHandlers = new Map([
     scenarios.convert,
     ({ chatId, text }, initialCall) =>
       convertCurrencyUseCase(chatId, getCurrencyCode(text) ?? text, initialCall),
+  ],
+  [
+    scenarios.joke,
+    ({ chatId, text }, initialCall) => jokeUseCase(chatId, text, initialCall),
   ],
 ]);
 
