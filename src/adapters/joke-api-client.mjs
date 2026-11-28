@@ -1,4 +1,4 @@
-export const jokeApiAdapter = {
+export const jokeApiClient = {
   baseUrl: 'https://v2.jokeapi.dev/joke',
 
   async getJoke(category = 'Any') {

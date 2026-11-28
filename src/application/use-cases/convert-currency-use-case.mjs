@@ -1,6 +1,6 @@
 import { telegramAdapter } from '../../adapters/telegram-adapter.mjs';
 import { userScenarioRepository } from '../../adapters/database/user-scenario-repository.mjs';
-import { convertCurrencyAdapter } from '../../adapters/convert-currency-adapter.mjs';
+import { frankfurterApiClient } from '../../adapters/frankfurter-api-client.mjs';
 import { botMessagesPresenter } from '../../presentation/utils/bot-messages-presenter.mjs';
 import { commands } from '../commands.mjs';
 
@@ -69,7 +69,7 @@ export const convertCurrencyUseCase = async (chatId, text, initialCall) => {
       return;
     }
 
-    const { rate } = await convertCurrencyAdapter.getRate(state.data.from, state.data.to);
+    const { rate } = await frankfurterApiClient.getRate(state.data.from, state.data.to);
     const result = amount * rate;
     await userScenarioRepository.setScenario(chatId, undefined);
     telegramAdapter.sendMessage(

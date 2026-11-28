@@ -29,8 +29,8 @@ Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
   Boundary(adaptersLayer, "Adapters", "слой") {
     Component(telegramClient, "Telegram Adapter", "telegram-adapter.mjs / fetch", "Регистрирует webhook, отправляет сообщения, формирует reply_markup или удаляет клавиатуру")
     Component(weatherClient, "Weather API Client", "weather-api-client.mjs / fetch", "Запрашивает текущую погоду с timezone=auto")
-    Component(geoClient, "Reverse Geo API", "reverse-geo-api.mjs / fetch", "Запрашивает адрес новых координат на русском языке")
-    Component(currencyClient, "Convert Currency Adapter", "convert-currency-adapter.mjs / fetch", "getRate получает курс по /v2/rate/{from}/{to}")
+    Component(geoClient, "Reverse Geo API Client", "reverse-geo-api-client.mjs / fetch", "Запрашивает адрес новых координат на русском языке")
+    Component(currencyClient, "Frankfurter API Client", "frankfurter-api-client.mjs / fetch", "getRate получает курс по /v2/rate/{from}/{to}")
     Component(locationStorage, "User Location Repository", "database/user-location-repository.mjs / Map", "getLocation и setLocation; хранит координаты и название места по chatId")
     Component(scenarioStorage, "User Scenario Repository", "database/user-scenario-repository.mjs / Map", "getScenario и setScenario; хранит scenario, step и data; undefined означает отсутствие диалога")
   }

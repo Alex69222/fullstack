@@ -1,4 +1,4 @@
-export const convertCurrencyAdapter = {
+export const frankfurterApiClient = {
   baseUrl: 'https://api.frankfurter.dev/v2/rate',
 
   async getRate(fromCurrency, toCurrency) {

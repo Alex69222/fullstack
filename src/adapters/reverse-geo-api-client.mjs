@@ -1,4 +1,4 @@
-export const reverseGeoApi = {
+export const reverseGeoApiClient = {
   baseUrl: 'https://nominatim.openstreetmap.org/reverse',
 
   async reverseGeolocation(longitude, latitude) {

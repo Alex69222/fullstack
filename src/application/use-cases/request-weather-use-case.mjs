@@ -2,7 +2,7 @@ import { locationRepository } from '../../adapters/database/user-location-reposi
 import { userScenarioRepository } from '../../adapters/database/user-scenario-repository.mjs';
 import { telegramAdapter } from '../../adapters/telegram-adapter.mjs';
 import { weatherApiClient } from '../../adapters/weather-api-client.mjs';
-import { reverseGeoApi } from '../../adapters/reverse-geo-api.mjs';
+import { reverseGeoApiClient } from '../../adapters/reverse-geo-api-client.mjs';
 import { botMessagesPresenter } from '../../presentation/utils/bot-messages-presenter.mjs';
 import { commands } from '../commands.mjs';
 
@@ -33,7 +33,7 @@ export const requestWeatherUseCase = async (chatId, location, initialCall) => {
   let userLocation;
 
   if (waitingForLocation) {
-    const reversedGeoLocation = await reverseGeoApi.reverseGeolocation(
+    const reversedGeoLocation = await reverseGeoApiClient.reverseGeolocation(
       location.longitude,
       location.latitude,
     );
