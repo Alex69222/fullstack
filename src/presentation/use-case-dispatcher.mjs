@@ -20,7 +20,7 @@ import { dogPresenter } from './utils/dog-presenter.mjs';
 const useCaseHandlers = new Map([
   [
     commands.start,
-    ({ chatId, username }) => startUseCase(chatId, username),
+    ({ chatId, username }) => startUseCase.start(chatId, username),
   ],
   [
     commands.weather,
