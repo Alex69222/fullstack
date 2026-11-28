@@ -60,17 +60,19 @@ export const convertCurrencyUseCase = async (chatId, text, isStart) => {
   }
 
   if (state?.step === 'amount') {
-    if (typeof text !== 'number' || !Number.isFinite(text) || text < 0.1) {
+    const amount = Number(text);
+
+    if (!Number.isFinite(amount) || amount < 0.1) {
       telegramAdapter.sendMessage(chatId, botMessagesPresenter.amountInput());
       return;
     }
 
     const { rate } = await convertCurrencyAdapter.getRate(state.from, state.to);
-    const result = text * rate;
+    const result = amount * rate;
     await userScenarioRepository.setScenario(chatId, undefined);
     telegramAdapter.sendMessage(
       chatId,
-      botMessagesPresenter.conversionResult(text, state.from, state.to, result),
+      botMessagesPresenter.conversionResult(amount, state.from, state.to, result),
     );
   }
 };

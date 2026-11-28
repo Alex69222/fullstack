@@ -28,13 +28,9 @@ export const useCaseDispatcher = async (body) => {
       requestWeatherUseCase(chatId, location);
       return;
 
-    case scenarios.convert: {
-      const currencyCode = getCurrencyCode(text);
-      const amount = !isNaN(Number(text)) ? Number(text) : undefined;
-
-      convertCurrencyUseCase(chatId, currencyCode || amount, isStart);
+    case scenarios.convert:
+      convertCurrencyUseCase(chatId, getCurrencyCode(text) ?? text, isStart);
       return;
-    }
 
     default:
       telegramAdapter.sendMessage(chatId, `echo: ${text}`);
