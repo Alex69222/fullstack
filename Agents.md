@@ -24,7 +24,9 @@ server/
       telegram-adapter.mjs
       weather-api-client.mjs
       reverse-geo-api.mjs
-      in-memory-database.mjs
+      database/
+        user-location-repository.mjs
+        user-currency-exchange-state-repository.mjs
     index.mjs
 ```
 
@@ -52,7 +54,7 @@ server/
 Объект `application` содержит методы, названные по смыслу пользовательских сценариев — use cases.
 
 - `getWeather(chatId)` находит сохранённые координаты и запрашивает погоду через `weatherApiClient`. Возвращает `{ forecast, location }`, где `location` — название места, или `null`, если координаты отсутствуют.
-- `setUserLocation(chatId, location)` сохраняет координаты через `usersRepository.setLocation`, запускает фоновую функцию `enrichUserLocation` и возвращает `isUpdate` — признак обновления существующей записи. Presentation ожидает сохранение координат, но не геокодирование.
+- `setUserLocation(chatId, location)` сохраняет координаты через `locationRepository.setLocation`, запускает фоновую функцию `enrichUserLocation` и возвращает `isUpdate` — признак обновления существующей записи. Presentation ожидает сохранение координат, но не геокодирование.
 - Внутренняя функция `enrichUserLocation` получает страну и город через `reverseGeoApi`, записывает их через запятую в свойство `location` через репозиторий с проверкой исходных координат. Ошибка геокодирования оставляет название пустым. Фоновый запрос не задерживает подтверждение пользователю.
 
 Application получает нужные значения аргументами, а не целый Telegram Update. Здесь нет HTTP-сервера, разбора команд, текстов ответов, эмодзи, вызовов `telegramAdapter`, вывода в консоль или непосредственных HTTP-запросов. Сценарии возвращают данные для Presentation.
@@ -65,7 +67,7 @@ Application получает нужные значения аргументам�
 - `telegramAdapter.sendMessage(chatId, text)` отправляет готовый текст в Telegram.
 - `weatherApiClient.getForecast(longitude, latitude)` запрашивает текущую погоду в Open-Meteo с местным часовым поясом.
 - `reverseGeoApi.reverseGeolocation(longitude, latitude)` запрашивает обратное геокодирование в Nominatim.
-- `usersRepository` из `in-memory-database.mjs` скрывает внутренний `Map`. Асинхронный метод `getLocation(chatId)` получает `{ latitude, longitude, location }`, а `setLocation(chatId, location)` сохраняет его и возвращает `isUpdate`. Необязательный третий аргумент `expectedLocation` позволяет записать фоновое дополнение только при совпадении текущих и исходных координат. Код вне репозитория не обращается к `Map` и не изменяет полученные объекты для сохранения данных.
+- `locationRepository` из `database/user-location-repository.mjs` скрывает внутренний `Map`. Асинхронный метод `getLocation(chatId)` получает `{ latitude, longitude, location }`, а `setLocation(chatId, location)` сохраняет его и возвращает `isUpdate`. Необязательный третий аргумент `expectedLocation` позволяет записать фоновое дополнение только при совпадении текущих и исходных координат. Код вне репозитория не обращается к `Map` и не изменяет полученные объекты для сохранения данных.
 
 Только этот слой знает URL внешних API, токены, HTTP-методы, заголовки и формат исходящих запросов. Токен Telegram берётся из `process.env.TELEGRAM_BOT_TOKEN`. Локальные значения хранятся в `server/.env`; запуск из папки `server` — `npm start`. Адаптеры не формируют тексты ответов и не управляют HTTP-сервером.
 

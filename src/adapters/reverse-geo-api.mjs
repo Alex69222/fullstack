@@ -13,4 +13,17 @@ export const reverseGeoApi = {
     });
     return response.json();
   },
+
+  async getCountryAndCity(longitude, latitude) {
+    try {
+      const reversedGeoLocation = await this.reverseGeolocation(longitude, latitude);
+
+      return {
+        country: reversedGeoLocation.address?.country ?? '',
+        city: reversedGeoLocation.address?.city ?? '',
+      };
+    } catch {
+      return { country: '', city: '' };
+    }
+  },
 };

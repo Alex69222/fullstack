@@ -1,8 +1,15 @@
-import { weatherDescriptions } from './weather-descriptions.mjs';
+import { weatherMessagePresenter } from './weather-message-presenter.mjs';
 
-export const botMessages = {
+export const botMessagesPresenter = {
   start(userFirstName) {
     return `Привет, ${userFirstName}!\nСейчас порешаем все твои вопросики! 💪`;
+  },
+
+  sourceCurrencySelection() {
+    return {
+      text: 'Выбери исходную валюту',
+      keyboard: [['USD', 'EUR', 'RUB'], ['GBP', 'CNY']],
+    };
   },
 
   locationSaved(isUpdate) {
@@ -17,7 +24,7 @@ export const botMessages = {
 
   weather({ forecast, location }) {
     const { current } = forecast;
-    const { emoji, description } = weatherDescriptions[current.weather_code];
+    const { emoji, description } = weatherMessagePresenter[current.weather_code];
     const time = current.time.split('T')[1];
 
     return [

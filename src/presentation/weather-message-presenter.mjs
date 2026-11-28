@@ -1,4 +1,4 @@
-export const weatherDescriptions = {
+export const weatherMessagePresenter = {
   0: { emoji: '☀️', description: 'Ясно' },
   1: { emoji: '🌤️', description: 'Преимущественно ясно' },
   2: { emoji: '⛅', description: 'Переменная облачность' },

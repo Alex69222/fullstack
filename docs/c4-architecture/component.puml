@@ -25,7 +25,7 @@ Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
     Component(adapter, "Telegram Adapter", "telegram-adapter.mjs / fetch", "Регистрирует webhook с секретом и отправляет готовый текст в Telegram")
     Component(weatherClient, "Weather API Client", "weather-api-client.mjs / fetch", "Запрашивает текущую погоду по координатам с timezone=auto")
     Component(geoClient, "Reverse Geo API", "reverse-geo-api.mjs / fetch", "Запрашивает адрес по координатам на русском языке")
-    Component(storage, "Users Repository", "in-memory-database.mjs / внутренний Map", "Асинхронные getLocation и setLocation; хранит координаты и название по chatId; отклоняет устаревшее дополнение")
+    Component(storage, "User Location Repository", "database/user-location-repository.mjs / внутренний Map", "Асинхронные getLocation и setLocation; хранит координаты и название по chatId; отклоняет устаревшее дополнение")
   }
 }
 

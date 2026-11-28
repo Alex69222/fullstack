@@ -19,7 +19,7 @@ Rel(backend, weatherApi, "Запрашивает текущую погоду п�
 Rel(backend, geocodingApi, "Определяет название места в фоне после сохранения координат", "HTTPS / JSON")
 
 note right of backend
-  usersRepository хранит координаты и название места
+  locationRepository хранит координаты и название места
   во внутреннем Map этого же процесса.
 end note
 

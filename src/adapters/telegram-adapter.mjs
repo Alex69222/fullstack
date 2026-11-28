@@ -11,11 +11,17 @@ export const telegramAdapter = {
     return response.json();
   },
 
-  async sendMessage(chatId, text) {
+  async sendMessage(chatId, text, keyboard) {
     await fetch(`${this.baseUrl}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text }),
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+        reply_markup: keyboard
+          ? { keyboard, resize_keyboard: true, one_time_keyboard: true }
+          : undefined,
+      }),
     });
   },
 };
