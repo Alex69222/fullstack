@@ -6,8 +6,13 @@ import { reverseGeoApi } from '../../adapters/reverse-geo-api.mjs';
 import { botMessagesPresenter } from '../../presentation/bot-messages-presenter.mjs';
 import { scenarios } from '../scenarios.mjs';
 
-export const requestWeatherUseCase = async (chatId, location) => {
+export const requestWeatherUseCase = async (chatId, location, useSavedLocation) => {
   await userScenarioRepository.setScenario(chatId, scenarios.weather);
+
+  if (!location && !useSavedLocation) {
+    telegramAdapter.sendMessage(chatId, botMessagesPresenter.locationRequired());
+    return;
+  }
 
   if (location) {
     const reversedGeoLocation = await reverseGeoApi.reverseGeolocation(
@@ -42,5 +47,6 @@ export const requestWeatherUseCase = async (chatId, location) => {
   telegramAdapter.sendMessage(
     chatId,
     botMessagesPresenter.weather({ forecast, location: userLocation.location }),
+    [[botMessagesPresenter.changeLocationButton()]],
   );
 };

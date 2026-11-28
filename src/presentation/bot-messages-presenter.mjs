@@ -42,6 +42,10 @@ export const botMessagesPresenter = {
     return 'Друг, поделись геолокацией, тогда я смогу сообщать тебе прогноз погоды.';
   },
 
+  changeLocationButton() {
+    return '📍 Изменить место';
+  },
+
   weather({ forecast, location }) {
     const { current } = forecast;
     const { emoji, description } = weatherMessagePresenter[current.weather_code];

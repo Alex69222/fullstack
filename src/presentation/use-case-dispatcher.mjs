@@ -5,6 +5,7 @@ import { convertCurrencyUseCase } from '../application/use-cases/convert-currenc
 import { scenarios } from '../application/scenarios.mjs';
 import { userScenarioRepository } from '../adapters/database/user-scenario-repository.mjs';
 import { getCurrencyCode } from './currency-presenter.mjs';
+import { parseScenarioRequest } from './scenario-request-parser.mjs';
 
 export const useCaseDispatcher = async (body) => {
   const chatId = body?.message?.chat?.id;
@@ -12,12 +13,9 @@ export const useCaseDispatcher = async (body) => {
   const location = body?.message?.location;
   const username = body?.message?.from?.first_name;
 
-  const requestedScenario = Object.values(scenarios).find(
-    (scenario) => text === `/${scenario}`,
-  );
-
-  const scenario = requestedScenario ?? await userScenarioRepository.getScenario(chatId);
-  const isStart = requestedScenario !== undefined;
+  const scenarioRequest = parseScenarioRequest(text);
+  const scenario = scenarioRequest?.scenario
+    ?? await userScenarioRepository.getScenario(chatId);
 
   switch (scenario) {
     case scenarios.start:
@@ -25,11 +23,15 @@ export const useCaseDispatcher = async (body) => {
       return;
 
     case scenarios.weather:
-      requestWeatherUseCase(chatId, location);
+      requestWeatherUseCase(chatId, location, scenarioRequest?.useSavedLocation ?? false);
       return;
 
     case scenarios.convert:
-      convertCurrencyUseCase(chatId, getCurrencyCode(text) ?? text, isStart);
+      convertCurrencyUseCase(
+        chatId,
+        getCurrencyCode(text) ?? text,
+        scenarioRequest?.isStart ?? false,
+      );
       return;
 
     default:
