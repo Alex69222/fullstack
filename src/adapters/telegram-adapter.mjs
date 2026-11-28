@@ -25,6 +25,18 @@ export const telegramAdapter = {
     });
   },
 
+  async sendPhoto(chatId, photoUrl) {
+    await fetch(`${this.baseUrl}/sendPhoto`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        photo: photoUrl,
+        reply_markup: { remove_keyboard: true },
+      }),
+    });
+  },
+
   async sendInlineMessage(chatId, text, keyboard) {
     await fetch(`${this.baseUrl}/sendMessage`, {
       method: 'POST',

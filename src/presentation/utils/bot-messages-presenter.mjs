@@ -2,7 +2,7 @@ export const botMessagesPresenter = {
   availableCommands(commands) {
     return {
       text: 'Братишка, вот что я могу',
-      keyboard: commands.map((command) => [`/${command}`]),
+      keyboard: commands.map((command) => [command]),
     };
   },
 

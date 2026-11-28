@@ -7,6 +7,7 @@ import {
 import { convertCurrencyUseCase } from '../application/use-cases/convert-currency-use-case.mjs';
 import { jokeUseCase } from '../application/use-cases/joke-use-case.mjs';
 import { factUseCase } from '../application/use-cases/fact-use-case.mjs';
+import { showDogPictureUseCase } from '../application/use-cases/show-dog-picture-use-case.mjs';
 import { commands } from '../application/commands.mjs';
 import { userScenarioRepository } from '../adapters/database/user-scenario-repository.mjs';
 import { getCurrencyCode } from './utils/currency-presenter.mjs';
@@ -37,14 +38,22 @@ const useCaseHandlers = new Map([
     commands.fact,
     ({ chatId }, initialCall) => factUseCase.handle(chatId, initialCall),
   ],
+  [
+    commands.dog,
+    ({ chatId }) => showDogPictureUseCase.handle(chatId),
+  ],
 ]);
 
 const messageHandlers = new Map(
   [...useCaseHandlers].map(([command, handler]) => [
-    `/${command}`,
+    command,
     { handler: (message) => handler(message, true) },
   ]),
 );
+
+for (const [name, command] of Object.entries(commands)) {
+  messageHandlers.set(`/${name}`, messageHandlers.get(command));
+}
 
 messageHandlers.set(
   weatherPresenter.changeLocationButton(),

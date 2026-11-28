@@ -1,7 +1,8 @@
 export const commands = {
-  start: 'start',
-  weather: 'weather',
-  convert: 'convert',
-  joke: 'joke',
-  fact: 'fact',
+  start: '👋 Приветствие',
+  weather: '🌤 Погода',
+  convert: '💸 Обмен валют',
+  joke: '😂 Пошути',
+  fact: '💡 Факт',
+  dog: '🐶 Пёсик',
 };
