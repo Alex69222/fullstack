@@ -1,7 +1,7 @@
 import { jokeApiClient } from '../../adapters/joke-api-client.mjs';
 import { telegramAdapter } from '../../adapters/telegram-adapter.mjs';
 import { userScenarioRepository } from '../../adapters/database/user-scenario-repository.mjs';
-import { botMessagesPresenter } from '../../presentation/utils/bot-messages-presenter.mjs';
+import { jokePresenter } from '../../presentation/utils/joke-presenter.mjs';
 import { commands } from '../commands.mjs';
 
 export const jokeUseCase = {
@@ -13,7 +13,7 @@ export const jokeUseCase = {
         data: {},
       });
 
-      const { text: menuText, keyboard } = botMessagesPresenter.jokeMenu();
+      const { text: menuText, keyboard } = jokePresenter.jokeMenu();
       await telegramAdapter.sendMessage(chatId, menuText, keyboard);
       return;
     }
@@ -24,10 +24,10 @@ export const jokeUseCase = {
       const { categories } = state.data;
 
       if (!categories.includes(text)) {
-        const { keyboard } = botMessagesPresenter.jokeCategorySelection(categories);
+        const { keyboard } = jokePresenter.jokeCategorySelection(categories);
         await telegramAdapter.sendMessage(
           chatId,
-          botMessagesPresenter.invalidJokeCategory(),
+          jokePresenter.invalidJokeCategory(),
           keyboard,
         );
         return;
@@ -57,7 +57,7 @@ export const jokeUseCase = {
       data: { categories },
     });
 
-    const { text, keyboard } = botMessagesPresenter.jokeCategorySelection(categories);
+    const { text, keyboard } = jokePresenter.jokeCategorySelection(categories);
     await telegramAdapter.sendMessage(chatId, text, keyboard);
   },
 
@@ -69,8 +69,8 @@ export const jokeUseCase = {
     });
 
     const joke = await jokeApiClient.getJoke();
-    const jokeText = botMessagesPresenter.joke(joke);
-    const { keyboard } = botMessagesPresenter.jokeMenu();
+    const jokeText = jokePresenter.joke(joke);
+    const { keyboard } = jokePresenter.jokeMenu();
     await telegramAdapter.sendMessage(chatId, jokeText, keyboard);
   },
 
@@ -81,8 +81,8 @@ export const jokeUseCase = {
     }
 
     const joke = await jokeApiClient.getJoke(category);
-    const jokeText = botMessagesPresenter.joke(joke);
-    const keyboard = botMessagesPresenter.jokeCategoryKeyboard();
+    const jokeText = jokePresenter.joke(joke);
+    const keyboard = jokePresenter.jokeCategoryKeyboard();
     await telegramAdapter.sendMessage(chatId, jokeText, keyboard);
   },
 };

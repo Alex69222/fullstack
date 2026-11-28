@@ -3,7 +3,7 @@ import { userScenarioRepository } from '../../adapters/database/user-scenario-re
 import { telegramAdapter } from '../../adapters/telegram-adapter.mjs';
 import { weatherApiClient } from '../../adapters/weather-api-client.mjs';
 import { reverseGeoApiClient } from '../../adapters/reverse-geo-api-client.mjs';
-import { botMessagesPresenter } from '../../presentation/utils/bot-messages-presenter.mjs';
+import { weatherPresenter } from '../../presentation/utils/weather-presenter.mjs';
 import { commands } from '../commands.mjs';
 
 export const requestWeatherLocation = async (chatId) => {
@@ -12,7 +12,7 @@ export const requestWeatherLocation = async (chatId) => {
     step: 'waitingForLocation',
   });
 
-  telegramAdapter.sendMessage(chatId, botMessagesPresenter.locationRequired());
+  telegramAdapter.sendMessage(chatId, weatherPresenter.locationRequired());
 };
 
 export const requestWeatherUseCase = async (chatId, location, initialCall) => {
@@ -26,7 +26,7 @@ export const requestWeatherUseCase = async (chatId, location, initialCall) => {
   const waitingForLocation = state?.step === 'waitingForLocation';
 
   if (waitingForLocation && !location) {
-    telegramAdapter.sendMessage(chatId, botMessagesPresenter.locationRequired());
+    telegramAdapter.sendMessage(chatId, weatherPresenter.locationRequired());
     return;
   }
 
@@ -64,7 +64,7 @@ export const requestWeatherUseCase = async (chatId, location, initialCall) => {
 
   telegramAdapter.sendMessage(
     chatId,
-    botMessagesPresenter.weather({ forecast, location: userLocation.location }),
-    [[botMessagesPresenter.changeLocationButton()]],
+    weatherPresenter.weather({ forecast, location: userLocation.location }),
+    [[weatherPresenter.changeLocationButton()]],
   );
 };

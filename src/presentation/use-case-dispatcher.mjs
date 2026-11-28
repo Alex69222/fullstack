@@ -10,6 +10,8 @@ import { commands } from '../application/commands.mjs';
 import { userScenarioRepository } from '../adapters/database/user-scenario-repository.mjs';
 import { getCurrencyCode } from './utils/currency-presenter.mjs';
 import { botMessagesPresenter } from './utils/bot-messages-presenter.mjs';
+import { weatherPresenter } from './utils/weather-presenter.mjs';
+import { jokePresenter } from './utils/joke-presenter.mjs';
 
 const useCaseHandlers = new Map([
   [
@@ -39,12 +41,12 @@ const messageHandlers = new Map(
 );
 
 messageHandlers.set(
-  botMessagesPresenter.changeLocationButton(),
+  weatherPresenter.changeLocationButton(),
   { handler: ({ chatId }) => requestWeatherLocation(chatId) },
 );
 
 messageHandlers.set(
-  botMessagesPresenter.randomJokeButton(),
+  jokePresenter.randomJokeButton(),
   {
     requiredScenario: commands.joke,
     handler: ({ chatId }) => jokeUseCase.tellRandomJoke(chatId),
@@ -52,7 +54,7 @@ messageHandlers.set(
 );
 
 messageHandlers.set(
-  botMessagesPresenter.selectJokeCategoryButton(),
+  jokePresenter.selectJokeCategoryButton(),
   {
     requiredScenario: commands.joke,
     handler: ({ chatId }) => jokeUseCase.getCategories(chatId),
@@ -60,7 +62,7 @@ messageHandlers.set(
 );
 
 messageHandlers.set(
-  botMessagesPresenter.anotherJokeByCategoryButton(),
+  jokePresenter.anotherJokeByCategoryButton(),
   {
     requiredScenario: commands.joke,
     handler: ({ chatId }) => jokeUseCase.tellJokeByCategory(chatId),

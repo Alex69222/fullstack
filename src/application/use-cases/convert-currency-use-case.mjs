@@ -1,19 +1,19 @@
 import { telegramAdapter } from '../../adapters/telegram-adapter.mjs';
 import { userScenarioRepository } from '../../adapters/database/user-scenario-repository.mjs';
 import { frankfurterApiClient } from '../../adapters/frankfurter-api-client.mjs';
-import { botMessagesPresenter } from '../../presentation/utils/bot-messages-presenter.mjs';
+import { convertCurrencyPresenter } from '../../presentation/utils/convert-currency-presenter.mjs';
 import { commands } from '../commands.mjs';
 
 export const availableCurrencies = ['USD', 'EUR', 'RUB', 'GBP', 'CNY'];
 
 const askSourceCurrency = (chatId) => {
-  const { text, keyboard } = botMessagesPresenter.sourceCurrencySelection(availableCurrencies);
+  const { text, keyboard } = convertCurrencyPresenter.sourceCurrencySelection(availableCurrencies);
   telegramAdapter.sendMessage(chatId, text, keyboard);
 };
 
 const askTargetCurrency = (chatId, { fromCurrency }) => {
   const targetCurrencies = availableCurrencies.filter((currency) => currency !== fromCurrency);
-  const { text, keyboard } = botMessagesPresenter.targetCurrencySelection(targetCurrencies);
+  const { text, keyboard } = convertCurrencyPresenter.targetCurrencySelection(targetCurrencies);
   telegramAdapter.sendMessage(chatId, text, keyboard);
 };
 
@@ -58,14 +58,14 @@ export const convertCurrencyUseCase = async (chatId, text, initialCall) => {
       data: { ...state.data, to: text },
     });
 
-    telegramAdapter.sendMessage(chatId, botMessagesPresenter.amountInput());
+    telegramAdapter.sendMessage(chatId, convertCurrencyPresenter.amountInput());
   }
 
   if (state?.step === 'amount') {
     const amount = Number(text);
 
     if (!Number.isFinite(amount) || amount < 0.1) {
-      telegramAdapter.sendMessage(chatId, botMessagesPresenter.amountInput());
+      telegramAdapter.sendMessage(chatId, convertCurrencyPresenter.amountInput());
       return;
     }
 
@@ -74,7 +74,7 @@ export const convertCurrencyUseCase = async (chatId, text, initialCall) => {
     await userScenarioRepository.setScenario(chatId, undefined);
     telegramAdapter.sendMessage(
       chatId,
-      botMessagesPresenter.conversionResult(amount, state.data.from, state.data.to, result),
+      convertCurrencyPresenter.conversionResult(amount, state.data.from, state.data.to, result),
     );
   }
 };
