@@ -20,7 +20,7 @@ Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
   }
 
   Boundary(applicationLayer, "Application", "слой") {
-    Component(scenarioCatalog, "Идентификаторы сценариев", "scenarios.mjs", "start, weather, convert")
+    Component(commandCatalog, "Идентификаторы команд", "commands.mjs", "start, weather, convert")
     Component(startUseCase, "Приветствие", "use-cases/start-use-case.mjs", "Очищает диалог и отправляет приветствие")
     Component(weatherUseCase, "Погодный сценарий", "use-cases/request-weather-use-case.mjs", "requestWeatherUseCase получает прогноз; requestWeatherLocation начинает ожидание новых координат")
     Component(convertUseCase, "Конвертация валют", "use-cases/convert-currency-use-case.mjs", "Управляет шагами from, to, amount; проверяет ответы и рассчитывает результат по курсу")
@@ -40,7 +40,7 @@ Rel(startup, controller, "Подключает маршруты к /telegram", "
 Rel(startup, telegramClient, "Регистрирует webhook при запуске", "setWebhook")
 Rel(telegram, controller, "Доставляет обновления: POST /telegram/webhook", "HTTPS / JSON")
 Rel(controller, dispatcher, "Передаёт Update", "useCaseDispatcher")
-Rel(dispatcher, scenarioCatalog, "Использует идентификаторы для мап обработчиков")
+Rel(dispatcher, commandCatalog, "Использует идентификаторы для мап обработчиков")
 Rel(dispatcher, scenarioStorage, "Читает активный сценарий", "getScenario")
 Rel(dispatcher, startUseCase, "Вызывает обработчик start")
 Rel(dispatcher, weatherUseCase, "Запускает, продолжает или запрашивает смену места")
@@ -54,14 +54,14 @@ Rel(messages, weatherPresenter, "Получает описание погоды 
 Rel(startUseCase, scenarioStorage, "Очищает диалог")
 Rel(startUseCase, messages, "Формирует приветствие")
 Rel(startUseCase, telegramClient, "Отправляет приветствие")
-Rel(weatherUseCase, scenarioCatalog, "Использует идентификатор weather")
+Rel(weatherUseCase, commandCatalog, "Использует идентификатор weather")
 Rel(weatherUseCase, scenarioStorage, "Начинает ожидание координат, читает шаг и очищает диалог")
 Rel(weatherUseCase, locationStorage, "Читает сохранённое место и заменяет его новым")
 Rel(weatherUseCase, geoClient, "Геокодирует новые координаты до сохранения")
 Rel(weatherUseCase, weatherClient, "Получает текущую погоду", "getForecast")
 Rel(weatherUseCase, messages, "Формирует вопрос, прогноз и кнопку")
 Rel(weatherUseCase, telegramClient, "Отправляет сообщения и клавиатуру")
-Rel(convertUseCase, scenarioCatalog, "Использует идентификатор convert")
+Rel(convertUseCase, commandCatalog, "Использует идентификатор convert")
 Rel(convertUseCase, scenarioStorage, "Сохраняет шаги и выбранные валюты; очищает диалог")
 Rel(convertUseCase, currencyClient, "Получает курс", "getRate")
 Rel(convertUseCase, messages, "Формирует вопросы, клавиатуры и результат")
@@ -73,8 +73,8 @@ Rel(geoClient, geocodingApi, "Передаёт новые координаты",
 Rel(currencyClient, currencyApi, "Запрашивает курс валютной пары", "HTTPS / JSON")
 
 note right of dispatcher
-  scenarioHandlers содержит адаптацию аргументов один раз.
-  commandHandlers создаёт команды /scenario автоматически
+  useCaseHandlers содержит адаптацию аргументов один раз.
+  messageHandlers создаёт команды /command автоматически
   и дополняется кнопкой смены места.
 
   Приоритет: команда или кнопка, затем активный сценарий,

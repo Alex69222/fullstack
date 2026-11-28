@@ -6,39 +6,39 @@ import {
 } from '../application/use-cases/request-weather-use-case.mjs';
 import { convertCurrencyUseCase } from '../application/use-cases/convert-currency-use-case.mjs';
 import { jokeUseCase } from '../application/use-cases/joke-use-case.mjs';
-import { scenarios } from '../application/scenarios.mjs';
+import { commands } from '../application/commands.mjs';
 import { userScenarioRepository } from '../adapters/database/user-scenario-repository.mjs';
 import { getCurrencyCode } from './utils/currency-presenter.mjs';
 import { botMessagesPresenter } from './utils/bot-messages-presenter.mjs';
 
-const scenarioHandlers = new Map([
+const useCaseHandlers = new Map([
   [
-    scenarios.start,
+    commands.start,
     ({ chatId, username }) => startUseCase(chatId, username),
   ],
   [
-    scenarios.weather,
+    commands.weather,
     ({ chatId, location }, initialCall) => requestWeatherUseCase(chatId, location, initialCall),
   ],
   [
-    scenarios.convert,
+    commands.convert,
     ({ chatId, text }, initialCall) =>
       convertCurrencyUseCase(chatId, getCurrencyCode(text) ?? text, initialCall),
   ],
   [
-    scenarios.joke,
+    commands.joke,
     ({ chatId, text }, initialCall) => jokeUseCase(chatId, text, initialCall),
   ],
 ]);
 
-const commandHandlers = new Map(
-  [...scenarioHandlers].map(([scenario, handler]) => [
-    `/${scenario}`,
+const messageHandlers = new Map(
+  [...useCaseHandlers].map(([command, handler]) => [
+    `/${command}`,
     (message) => handler(message, true),
   ]),
 );
 
-commandHandlers.set(
+messageHandlers.set(
   botMessagesPresenter.changeLocationButton(),
   ({ chatId }) => requestWeatherLocation(chatId),
 );
@@ -50,20 +50,21 @@ export const useCaseDispatcher = async (body) => {
   const username = body?.message?.from?.first_name;
   const message = { chatId, text, location, username };
 
-  const commandHandler = commandHandlers.get(text);
+  const messageHandler = messageHandlers.get(text);
 
-  if (commandHandler) {
-    commandHandler(message);
+  if (messageHandler) {
+    messageHandler(message);
     return;
   }
 
   const state = await userScenarioRepository.getScenario(chatId);
-  const scenarioHandler = scenarioHandlers.get(state?.scenario);
+  const useCaseHandler = useCaseHandlers.get(state?.scenario);
 
-  if (scenarioHandler) {
-    scenarioHandler(message, false);
+  if (useCaseHandler) {
+    useCaseHandler(message, false);
     return;
   }
 
-  telegramAdapter.sendMessage(chatId, `echo: ${text}`);
+  const { text: helpText, keyboard } = botMessagesPresenter.availableCommands(Object.values(commands));
+  telegramAdapter.sendMessage(chatId, helpText, keyboard);
 };

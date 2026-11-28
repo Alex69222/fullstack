@@ -1,4 +1,4 @@
-export const scenarios = {
+export const commands = {
   start: 'start',
   weather: 'weather',
   convert: 'convert',

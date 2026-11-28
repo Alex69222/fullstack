@@ -2,7 +2,7 @@ import { telegramAdapter } from '../../adapters/telegram-adapter.mjs';
 import { userScenarioRepository } from '../../adapters/database/user-scenario-repository.mjs';
 import { convertCurrencyAdapter } from '../../adapters/convert-currency-adapter.mjs';
 import { botMessagesPresenter } from '../../presentation/utils/bot-messages-presenter.mjs';
-import { scenarios } from '../scenarios.mjs';
+import { commands } from '../commands.mjs';
 
 export const availableCurrencies = ['USD', 'EUR', 'RUB', 'GBP', 'CNY'];
 
@@ -20,7 +20,7 @@ const askTargetCurrency = (chatId, { fromCurrency }) => {
 export const convertCurrencyUseCase = async (chatId, text, initialCall) => {
   if (initialCall) {
     await userScenarioRepository.setScenario(chatId, {
-      scenario: scenarios.convert,
+      scenario: commands.convert,
       step: 'from',
       data: {},
     });

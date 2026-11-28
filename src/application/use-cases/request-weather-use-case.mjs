@@ -4,11 +4,11 @@ import { telegramAdapter } from '../../adapters/telegram-adapter.mjs';
 import { weatherApiClient } from '../../adapters/weather-api-client.mjs';
 import { reverseGeoApi } from '../../adapters/reverse-geo-api.mjs';
 import { botMessagesPresenter } from '../../presentation/utils/bot-messages-presenter.mjs';
-import { scenarios } from '../scenarios.mjs';
+import { commands } from '../commands.mjs';
 
 export const requestWeatherLocation = async (chatId) => {
   await userScenarioRepository.setScenario(chatId, {
-    scenario: scenarios.weather,
+    scenario: commands.weather,
     step: 'waitingForLocation',
   });
 
@@ -18,7 +18,7 @@ export const requestWeatherLocation = async (chatId) => {
 export const requestWeatherUseCase = async (chatId, location, initialCall) => {
   if (initialCall) {
     await userScenarioRepository.setScenario(chatId, {
-      scenario: scenarios.weather,
+      scenario: commands.weather,
     });
   }
 

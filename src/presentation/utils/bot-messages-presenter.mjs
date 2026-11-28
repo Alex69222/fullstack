@@ -6,6 +6,13 @@ export const botMessagesPresenter = {
     return `Привет, ${userFirstName}!\nСейчас порешаем все твои вопросики! 💪`;
   },
 
+  availableCommands(commands) {
+    return {
+      text: 'Братишка, вот что я могу',
+      keyboard: commands.map((command) => [`/${command}`]),
+    };
+  },
+
   sourceCurrencySelection(availableCurrencies) {
     const buttons = availableCurrencies.map((currency) => currencyPresenter[currency] ?? currency);
 
