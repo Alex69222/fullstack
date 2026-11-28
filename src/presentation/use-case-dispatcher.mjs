@@ -1,9 +1,6 @@
 import { telegramAdapter } from '../adapters/telegram-adapter.mjs';
 import { startUseCase } from '../application/use-cases/start-use-case.mjs';
-import {
-  requestWeatherUseCase,
-  requestWeatherLocation,
-} from '../application/use-cases/request-weather-use-case.mjs';
+import { requestWeatherUseCase } from '../application/use-cases/request-weather-use-case.mjs';
 import { convertCurrencyUseCase } from '../application/use-cases/convert-currency-use-case.mjs';
 import { jokeUseCase } from '../application/use-cases/joke-use-case.mjs';
 import { factUseCase } from '../application/use-cases/fact-use-case.mjs';
@@ -24,7 +21,7 @@ const useCaseHandlers = new Map([
   ],
   [
     commands.weather,
-    ({ chatId, location }, initialCall) => requestWeatherUseCase(chatId, location, initialCall),
+    ({ chatId, location }, initialCall) => requestWeatherUseCase.handle(chatId, location, initialCall),
   ],
   [
     commands.convert,
@@ -58,7 +55,7 @@ for (const [name, command] of Object.entries(commands)) {
 
 messageHandlers.set(
   weatherPresenter.changeLocationButton(),
-  { handler: ({ chatId }) => requestWeatherLocation(chatId) },
+  { handler: ({ chatId }) => requestWeatherUseCase.requestLocation(chatId) },
 );
 
 messageHandlers.set(

@@ -6,65 +6,67 @@ import { reverseGeoApiClient } from '../../adapters/reverse-geo-api-client.mjs';
 import { weatherPresenter } from '../../presentation/utils/weather-presenter.mjs';
 import { commands } from '../commands.mjs';
 
-export const requestWeatherLocation = async (chatId) => {
-  await userScenarioRepository.setScenario(chatId, {
-    scenario: commands.weather,
-    step: 'waitingForLocation',
-  });
-
-  telegramAdapter.sendMessage(chatId, weatherPresenter.locationRequired());
-};
-
-export const requestWeatherUseCase = async (chatId, location, initialCall) => {
-  if (initialCall) {
+export const requestWeatherUseCase = {
+  async requestLocation(chatId) {
     await userScenarioRepository.setScenario(chatId, {
       scenario: commands.weather,
+      step: 'waitingForLocation',
     });
-  }
 
-  const state = await userScenarioRepository.getScenario(chatId);
-  const waitingForLocation = state?.step === 'waitingForLocation';
-
-  if (waitingForLocation && !location) {
     telegramAdapter.sendMessage(chatId, weatherPresenter.locationRequired());
-    return;
-  }
+  },
 
-  let userLocation;
+  async handle(chatId, location, initialCall) {
+    if (initialCall) {
+      await userScenarioRepository.setScenario(chatId, {
+        scenario: commands.weather,
+      });
+    }
 
-  if (waitingForLocation) {
-    const reversedGeoLocation = await reverseGeoApiClient.reverseGeolocation(
-      location.longitude,
-      location.latitude,
-    );
+    const state = await userScenarioRepository.getScenario(chatId);
+    const waitingForLocation = state?.step === 'waitingForLocation';
 
-    userLocation = {
-      ...location,
-      location: [reversedGeoLocation.address?.country, reversedGeoLocation.address?.city]
-        .filter(Boolean)
-        .join(', '),
-    };
-
-    await locationRepository.setLocation(chatId, userLocation);
-  } else {
-    userLocation = await locationRepository.getLocation(chatId);
-
-    if (!userLocation) {
-      await requestWeatherLocation(chatId);
+    if (waitingForLocation && !location) {
+      telegramAdapter.sendMessage(chatId, weatherPresenter.locationRequired());
       return;
     }
-  }
 
-  const forecast = await weatherApiClient.getForecast(
-    userLocation.longitude,
-    userLocation.latitude,
-  );
+    let userLocation;
 
-  await userScenarioRepository.setScenario(chatId, undefined);
+    if (waitingForLocation) {
+      const reversedGeoLocation = await reverseGeoApiClient.reverseGeolocation(
+        location.longitude,
+        location.latitude,
+      );
 
-  telegramAdapter.sendMessage(
-    chatId,
-    weatherPresenter.weather({ forecast, location: userLocation.location }),
-    [[weatherPresenter.changeLocationButton()]],
-  );
+      userLocation = {
+        ...location,
+        location: [reversedGeoLocation.address?.country, reversedGeoLocation.address?.city]
+          .filter(Boolean)
+          .join(', '),
+      };
+
+      await locationRepository.setLocation(chatId, userLocation);
+    } else {
+      userLocation = await locationRepository.getLocation(chatId);
+
+      if (!userLocation) {
+        await this.requestLocation(chatId);
+        return;
+      }
+    }
+
+    const forecast = await weatherApiClient.getForecast(
+      userLocation.longitude,
+      userLocation.latitude,
+    );
+
+    await userScenarioRepository.setScenario(chatId, undefined);
+
+    telegramAdapter.sendMessage(
+      chatId,
+      weatherPresenter.weather({ forecast, location: userLocation.location }),
+      [[weatherPresenter.changeLocationButton()]],
+    );
+  },
 };
