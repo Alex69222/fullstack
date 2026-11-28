@@ -1,15 +1,35 @@
 import { weatherMessagePresenter } from './weather-message-presenter.mjs';
+import { currencyPresenter } from './currency-presenter.mjs';
 
 export const botMessagesPresenter = {
   start(userFirstName) {
     return `Привет, ${userFirstName}!\nСейчас порешаем все твои вопросики! 💪`;
   },
 
-  sourceCurrencySelection() {
+  sourceCurrencySelection(availableCurrencies) {
+    const buttons = availableCurrencies.map((currency) => currencyPresenter[currency] ?? currency);
+
     return {
       text: 'Выбери исходную валюту',
-      keyboard: [['USD', 'EUR', 'RUB'], ['GBP', 'CNY']],
+      keyboard: [buttons.slice(0, 3), buttons.slice(3)],
     };
+  },
+
+  targetCurrencySelection(availableCurrencies) {
+    const buttons = availableCurrencies.map((currency) => currencyPresenter[currency] ?? currency);
+
+    return {
+      text: 'Выбери целевую валюту',
+      keyboard: [buttons.slice(0, 3), buttons.slice(3)],
+    };
+  },
+
+  amountInput() {
+    return 'Введи сумму больше нуля';
+  },
+
+  conversionResult(amount, from, to, result) {
+    return `${amount} ${from} = ${result.toFixed(2)} ${to}`;
   },
 
   locationSaved(isUpdate) {

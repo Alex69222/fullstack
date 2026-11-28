@@ -20,7 +20,7 @@ export const telegramAdapter = {
         text,
         reply_markup: keyboard
           ? { keyboard, resize_keyboard: true, one_time_keyboard: true }
-          : undefined,
+          : { remove_keyboard: true },
       }),
     });
   },

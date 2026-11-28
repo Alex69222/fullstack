@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
-import { useCaseDispatcher } from '../application/use-case-dispatcher.mjs';
+import { useCaseDispatcher } from './use-case-dispatcher.mjs';
 
 export const telegramController = new Hono();
 
@@ -12,8 +12,8 @@ telegramController.post('/webhook', async (context) => {
   }
 
   const body = await context.req.json();
-  console.log(JSON.stringify(body, null, 2));
-  console.log();
+  // console.log(JSON.stringify(body, null, 2));
+  // console.log();
 
   useCaseDispatcher(body);
 

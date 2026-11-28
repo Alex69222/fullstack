@@ -3,6 +3,9 @@ export const convertCurrencyAdapter = {
 
   async getRate(fromCurrency, toCurrency) {
     const response = await fetch(`${this.baseUrl}/${fromCurrency}/${toCurrency}`);
-    return response.json();
+
+    const body = await response.json();
+    console.log(JSON.stringify(body, null, 2));
+    return body;
   },
 };
