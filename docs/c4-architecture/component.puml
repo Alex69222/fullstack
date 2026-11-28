@@ -6,48 +6,81 @@ title Компоненты бэкенда — Бот
 System_Ext(telegram, "Telegram", "Доставляет обновления и предоставляет Bot API")
 System_Ext(weatherApi, "Open-Meteo", "Предоставляет текущую погоду")
 System_Ext(geocodingApi, "Nominatim", "Определяет место по координатам")
+System_Ext(currencyApi, "Frankfurter", "Предоставляет курс валютной пары")
 
 Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
-  Component(startup, "Инициализация сервера", "index.mjs / Hono / @hono/node-server", "Подключает маршруты и notFound, запускает сервер, формирует URL webhook")
+  Component(startup, "Инициализация сервера", "index.mjs / Hono / @hono/node-server", "Подключает контроллер и notFound, запускает сервер, формирует URL webhook")
 
   Boundary(presentationLayer, "Presentation", "слой") {
-    Component(controller, "Telegram Controller", "telegram-controller.mjs / Hono", "Проверяет секрет, читает и логирует Update, преобразует его в общий формат и предоставляет reply")
-    Component(handler, "Bot Update Handler", "bot-update-handler.mjs", "Очищает текст через trim, обрабатывает координаты и внутренний botCommands, отвечает через reply")
-    Component(messages, "Bot Messages", "bot-messages.mjs", "Формирует тексты, описание погоды с эмодзи и местным временем; скрывает пустое место и нулевой дождь")
-    Component(descriptions, "Weather Descriptions", "weather-descriptions.mjs", "Сопоставляет weather_code с описанием и эмодзи")
+    Component(controller, "Telegram Controller", "telegram-controller.mjs / Hono", "Проверяет секрет, читает Update, вызывает диспетчер без await и возвращает ok")
+    Component(dispatcher, "Use Case Dispatcher", "use-case-dispatcher.mjs", "Извлекает сообщение; выбирает обработчик команды или активного сценария; иначе отправляет эхо")
+    Component(messages, "Bot Messages Presenter", "utils/bot-messages-presenter.mjs", "Формирует вопросы, прогноз, результат конвертации, подписи кнопок и ряды клавиатур")
+    Component(currencyPresenter, "Currency Presenter", "utils/currency-presenter.mjs", "Сопоставляет коды и подписи с эмодзи; getCurrencyCode разбирает ответ кнопки")
+    Component(weatherPresenter, "Weather Message Presenter", "utils/weather-message-presenter.mjs", "Сопоставляет weather_code с описанием и эмодзи")
   }
 
   Boundary(applicationLayer, "Application", "слой") {
-    Component(application, "Сценарии приложения", "application.mjs", "getWeather возвращает данные; setUserLocation сохраняет координаты; enrichUserLocation дополняет название в фоне")
+    Component(scenarioCatalog, "Идентификаторы сценариев", "scenarios.mjs", "start, weather, convert")
+    Component(startUseCase, "Приветствие", "use-cases/start-use-case.mjs", "Очищает диалог и отправляет приветствие")
+    Component(weatherUseCase, "Погодный сценарий", "use-cases/request-weather-use-case.mjs", "requestWeatherUseCase получает прогноз; requestWeatherLocation начинает ожидание новых координат")
+    Component(convertUseCase, "Конвертация валют", "use-cases/convert-currency-use-case.mjs", "Управляет шагами from, to, amount; проверяет ответы и рассчитывает результат по курсу")
   }
 
   Boundary(adaptersLayer, "Adapters", "слой") {
-    Component(adapter, "Telegram Adapter", "telegram-adapter.mjs / fetch", "Регистрирует webhook с секретом и отправляет готовый текст в Telegram")
-    Component(weatherClient, "Weather API Client", "weather-api-client.mjs / fetch", "Запрашивает текущую погоду по координатам с timezone=auto")
-    Component(geoClient, "Reverse Geo API", "reverse-geo-api.mjs / fetch", "Запрашивает адрес по координатам на русском языке")
-    Component(storage, "User Location Repository", "database/user-location-repository.mjs / внутренний Map", "Асинхронные getLocation и setLocation; хранит координаты и название по chatId; отклоняет устаревшее дополнение")
+    Component(telegramClient, "Telegram Adapter", "telegram-adapter.mjs / fetch", "Регистрирует webhook, отправляет сообщения, формирует reply_markup или удаляет клавиатуру")
+    Component(weatherClient, "Weather API Client", "weather-api-client.mjs / fetch", "Запрашивает текущую погоду с timezone=auto")
+    Component(geoClient, "Reverse Geo API", "reverse-geo-api.mjs / fetch", "Запрашивает адрес новых координат на русском языке")
+    Component(currencyClient, "Convert Currency Adapter", "convert-currency-adapter.mjs / fetch", "getRate получает курс по /v2/rate/{from}/{to}")
+    Component(locationStorage, "User Location Repository", "database/user-location-repository.mjs / Map", "getLocation и setLocation; хранит координаты и название места по chatId")
+    Component(scenarioStorage, "User Scenario Repository", "database/user-scenario-repository.mjs / Map", "getScenario и setScenario; хранит scenario, step и data; undefined означает отсутствие диалога")
   }
 }
 
 Rel(startup, controller, "Подключает маршруты к /telegram", "app.route")
-Rel(startup, adapter, "Регистрирует webhook при запуске", "setWebhook(url)")
+Rel(startup, telegramClient, "Регистрирует webhook при запуске", "setWebhook")
 Rel(telegram, controller, "Доставляет обновления: POST /telegram/webhook", "HTTPS / JSON")
-Rel(controller, handler, "Передаёт сообщение общего формата и reply", "handleBotUpdate")
-Rel(controller, adapter, "Отправляет готовые ответы через reply", "sendMessage")
-Rel(handler, application, "Получает погоду и сохраняет координаты", "getWeather / setUserLocation")
-Rel(handler, messages, "Формирует текст ответа")
-Rel(messages, descriptions, "Получает описание и эмодзи", "weather_code")
-Rel(application, storage, "Читает и сохраняет геолокацию", "getLocation / setLocation")
-Rel(application, weatherClient, "Получает текущую погоду", "getForecast")
-Rel(application, geoClient, "Определяет название места в фоне", "reverseGeolocation")
-Rel(adapter, telegram, "Регистрирует webhook и отправляет сообщения", "HTTPS / Bot API")
-Rel(weatherClient, weatherApi, "Запрашивает погоду", "HTTPS / JSON")
-Rel(geoClient, geocodingApi, "Передаёт координаты", "HTTPS / JSON")
+Rel(controller, dispatcher, "Передаёт Update", "useCaseDispatcher")
+Rel(dispatcher, scenarioCatalog, "Использует идентификаторы для мап обработчиков")
+Rel(dispatcher, scenarioStorage, "Читает активный сценарий", "getScenario")
+Rel(dispatcher, startUseCase, "Вызывает обработчик start")
+Rel(dispatcher, weatherUseCase, "Запускает, продолжает или запрашивает смену места")
+Rel(dispatcher, convertUseCase, "Запускает или продолжает с кодом валюты либо текстом")
+Rel(dispatcher, currencyPresenter, "Преобразует подпись кнопки в код", "getCurrencyCode")
+Rel(dispatcher, messages, "Получает текст кнопки смены места")
+Rel(dispatcher, telegramClient, "Отправляет эхо при отсутствии обработчика")
+Rel(messages, currencyPresenter, "Формирует подписи валют")
+Rel(messages, weatherPresenter, "Получает описание погоды и эмодзи")
 
-note right of handler
-  Общий формат: chatId, text, userFirstName, location, reply.
-  reply — функция, переданная контроллером.
-  Обработчик и тексты не зависят от Telegram API.
+Rel(startUseCase, scenarioStorage, "Очищает диалог")
+Rel(startUseCase, messages, "Формирует приветствие")
+Rel(startUseCase, telegramClient, "Отправляет приветствие")
+Rel(weatherUseCase, scenarioCatalog, "Использует идентификатор weather")
+Rel(weatherUseCase, scenarioStorage, "Начинает ожидание координат, читает шаг и очищает диалог")
+Rel(weatherUseCase, locationStorage, "Читает сохранённое место и заменяет его новым")
+Rel(weatherUseCase, geoClient, "Геокодирует новые координаты до сохранения")
+Rel(weatherUseCase, weatherClient, "Получает текущую погоду", "getForecast")
+Rel(weatherUseCase, messages, "Формирует вопрос, прогноз и кнопку")
+Rel(weatherUseCase, telegramClient, "Отправляет сообщения и клавиатуру")
+Rel(convertUseCase, scenarioCatalog, "Использует идентификатор convert")
+Rel(convertUseCase, scenarioStorage, "Сохраняет шаги и выбранные валюты; очищает диалог")
+Rel(convertUseCase, currencyClient, "Получает курс", "getRate")
+Rel(convertUseCase, messages, "Формирует вопросы, клавиатуры и результат")
+Rel(convertUseCase, telegramClient, "Отправляет сообщения и клавиатуры")
+
+Rel(telegramClient, telegram, "Регистрирует webhook и отправляет сообщения", "HTTPS / Bot API")
+Rel(weatherClient, weatherApi, "Запрашивает погоду", "HTTPS / JSON")
+Rel(geoClient, geocodingApi, "Передаёт новые координаты", "HTTPS / JSON")
+Rel(currencyClient, currencyApi, "Запрашивает курс валютной пары", "HTTPS / JSON")
+
+note right of dispatcher
+  scenarioHandlers содержит адаптацию аргументов один раз.
+  commandHandlers создаёт команды /scenario автоматически
+  и дополняется кнопкой смены места.
+
+  Приоритет: команда или кнопка, затем активный сценарий,
+  затем эхо. initialCall: true для команды, false для ответа.
+  Кнопка отдельно вызывает requestWeatherLocation.
+  Шаги и валидация остаются в Application.
 end note
 
 SHOW_LEGEND()

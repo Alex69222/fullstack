@@ -1,6 +1,6 @@
 # Архитектурный подход
 
-Приложение строится по принципу Separation of Concerns: каждый слой отвечает за свою часть работы. Используем три слоя — Presentation, Application и Adapters. Реализация простая: отдельные ES-модули `.mjs`, обычные JavaScript-объекты в Application и Adapters, экземпляр Hono в Presentation.
+Приложение разделено на три слоя: Presentation, Application и Adapters. Используем отдельные ES-модули `.mjs`, функции use case в Application, обычные объекты в Adapters и экземпляр Hono в Presentation. Состояние незавершённого диалога хранится отдельно от сохранённой геолокации пользователя.
 
 ## Работа с библиотеками
 
@@ -15,68 +15,156 @@ server/
   src/
     presentation/
       telegram-controller.mjs
-      bot-update-handler.mjs
-      bot-messages.mjs
-      weather-descriptions.mjs
+      use-case-dispatcher.mjs
+      utils/
+        bot-messages-presenter.mjs
+        currency-presenter.mjs
+        weather-message-presenter.mjs
     application/
-      application.mjs
+      scenarios.mjs
+      use-cases/
+        start-use-case.mjs
+        request-weather-use-case.mjs
+        convert-currency-use-case.mjs
+        joke-use-case.mjs
     adapters/
       telegram-adapter.mjs
       weather-api-client.mjs
       reverse-geo-api.mjs
+      convert-currency-adapter.mjs
       database/
         user-location-repository.mjs
-        user-currency-exchange-state-repository.mjs
+        user-scenario-repository.mjs
     index.mjs
 ```
 
-`src/index.mjs` — точка входа. Создаёт приложение Hono, подключает Telegram-контроллер через `app.route('/telegram', telegramController)`, регистрирует общий обработчик `notFound` и запускает сервер на `PORT` (по умолчанию `3000`). При запуске формирует URL webhook по пути `/telegram/webhook` относительно `APP_URL` и передаёт его в `telegramAdapter.setWebhook(url)`.
+`joke-use-case.mjs` пока пустой и не зарегистрирован в диспетчере.
+
+`src/index.mjs` создаёт Hono, подключает контроллер через `app.route('/telegram', telegramController)`, регистрирует общий `notFound` и запускает сервер на `PORT` (по умолчанию `3000`). При запуске формирует URL `/telegram/webhook` относительно `APP_URL` и вызывает `telegramAdapter.setWebhook(url)`.
 
 ## Presentation
 
-В `telegram-controller.mjs` экземпляр Hono `telegramController` содержит маршруты Telegram и обрабатывает входящие обновления. Контроллеры в Presentation разделяются по областям логики приложения:
+### Telegram-контроллер
 
-- Регистрирует маршрут `POST /webhook` на собственном экземпляре Hono и экспортируется для подключения в основном приложении через `app.route('/telegram', telegramController)`.
-- Принимает обновления по итоговому адресу `POST /telegram/webhook` и проверяет заголовок `X-Telegram-Bot-Api-Secret-Token`.
-- Выводит каждый объект обновления через `JSON.stringify(update, null, 2)` с пустой строкой между объектами.
-- Преобразует Telegram Update в обычный объект `{ chatId, text, userFirstName, location, reply }`. В `location` передаёт только `latitude` и `longitude`.
-- Передаёт объект в `handleBotUpdate` из `bot-update-handler.mjs`. Функция `reply(text)` отправляет ответ через `telegramAdapter.sendMessage(chatId, text)`.
-- Возвращает `{ ok: true }`, ожидая сохранение координат, но не исходящие запросы к мессенджеру, за погодой или геокодированием.
+`telegram-controller.mjs` экспортирует `telegramController` — отдельный экземпляр Hono с маршрутом `POST /webhook`. Итоговый адрес — `POST /telegram/webhook`.
 
-`bot-update-handler.mjs` экспортирует одну функцию `handleBotUpdate(message)`. Она обрабатывает координаты через `application.setUserLocation`, формирует подтверждение через `botMessages.locationSaved(isUpdate)` и вызывает `reply`. Для текста выбирает команду по первому слову без начального `/`. Внутренний объект `botCommands` содержит обработчики `start`, `weather`, `joke`, `convert`, принимающие тот же объект сообщения. Неизвестные команды и обычный текст получают эхо-ответ. Обработчик не знает формат Telegram Update и не импортирует адаптер конкретного мессенджера.
+Контроллер проверяет `X-Telegram-Bot-Api-Secret-Token` относительно `TELEGRAM_WEBHOOK_SECRET` через `timingSafeEqual`, читает JSON обновления и передаёт его в `useCaseDispatcher(body)`. Вызов диспетчера не ожидается через `await`: контроллер возвращает `{ ok: true }`, не дожидаясь обработки сценария и внешних запросов. Логирование обновлений сейчас закомментировано.
 
-`bot-messages.mjs` формирует все тексты ответов. Справочник `weather-descriptions.mjs` сопоставляет коды погоды с описаниями и эмодзи. Погода отображается с необязательным названием места, температурой, ощущаемой температурой, ветром, влажностью, дождём при ненулевом количестве и местным временем.
+### Диспетчер сценариев
 
-В Presentation находятся регистрация маршрутов, проверка секрета webhook, разбор обновлений и команд и формирование текста. Контроллер конкретного мессенджера преобразует входящие данные и предоставляет функцию `reply`, а общий обработчик и тексты используют нейтральные имена `bot`. Другой контроллер может передать тот же формат сообщения со своей реализацией `reply`. Детали исходящих HTTP-запросов остаются в Adapters.
+`use-case-dispatcher.mjs` извлекает из Telegram Update объект `{ chatId, text, location, username }`. Здесь находятся две мапы, объявленные на уровне модуля:
+
+- `scenarioHandlers` связывает идентификаторы из `scenarios` с обработчиками `(message, initialCall)`. Каждый обработчик выбирает нужные поля сообщения и передаёт аргументы соответствующему use case.
+- `commandHandlers` автоматически создаётся из `scenarioHandlers`: точному тексту `/${scenario}` соответствует вызов того же обработчика с `initialCall = true`. Дополнительно в эту мапу регистрируется кнопка `botMessagesPresenter.changeLocationButton()`, вызывающая `requestWeatherLocation(chatId)`.
+
+Порядок маршрутизации:
+
+1. Найти обработчик полного текста сообщения в `commandHandlers`. Если найден — вызвать его и завершить обработку сообщения.
+2. Иначе прочитать состояние через `userScenarioRepository.getScenario(chatId)` и найти обработчик по `state?.scenario` в `scenarioHandlers`. Вызвать его с `initialCall = false`.
+3. Если обработчика нет — отправить `echo: ${text}` через Telegram-адаптер.
+
+Явные команды и кнопки имеют приоритет над текущим диалогом. Диспетчер выбирает сценарий, но не проверяет его шаги и бизнес-условия. Для конвертации он передаёт `getCurrencyCode(text) ?? text`: оформление валюты разбирается в Presentation, а преобразование суммы в число и её валидация выполняются в Application.
+
+### Презентеры
+
+В `presentation/utils` находятся:
+
+- `botMessagesPresenter` — тексты ответов и клавиатуры выбора валют. Методы `sourceCurrencySelection` и `targetCurrencySelection` принимают доступные валюты и возвращают `{ text, keyboard }`. `weather` формирует прогноз, `changeLocationButton` задаёт общий текст кнопки смены места, `amountInput` запрашивает сумму, `conversionResult` форматирует результат с двумя знаками после запятой.
+- `currencyPresenter` — соответствие кода валюты подписи с эмодзи. `getCurrencyCode(text)` выполняет обратное сопоставление и возвращает код либо `undefined`. Список поддерживаемых валют находится в Application.
+- `weatherMessagePresenter` — соответствие `weather_code` описанию погоды и эмодзи.
+
+Используется обычная клавиатура Telegram: нажатие кнопки присылает её текст новым сообщением. Формат `reply_markup` формирует Telegram-адаптер.
 
 ## Application
 
-Объект `application` содержит методы, названные по смыслу пользовательских сценариев — use cases.
+`scenarios.mjs` содержит общий справочник идентификаторов `start`, `weather`, `convert`. Presentation использует их для маршрутизации, Application — для записи активного сценария.
 
-- `getWeather(chatId)` находит сохранённые координаты и запрашивает погоду через `weatherApiClient`. Возвращает `{ forecast, location }`, где `location` — название места, или `null`, если координаты отсутствуют.
-- `setUserLocation(chatId, location)` сохраняет координаты через `locationRepository.setLocation`, запускает фоновую функцию `enrichUserLocation` и возвращает `isUpdate` — признак обновления существующей записи. Presentation ожидает сохранение координат, но не геокодирование.
-- Внутренняя функция `enrichUserLocation` получает страну и город через `reverseGeoApi`, записывает их через запятую в свойство `location` через репозиторий с проверкой исходных координат. Ошибка геокодирования оставляет название пустым. Фоновый запрос не задерживает подтверждение пользователю.
+Use case получают отдельные значения аргументами, а не Telegram Update. Они управляют состоянием диалога и вызывают адаптеры. В текущей реализации они также обращаются к `botMessagesPresenter` для формирования ответа и вызывают `telegramAdapter.sendMessage`. Тексты и оформление находятся в Presentation, детали исходящих HTTP-запросов — в Adapters.
 
-Application получает нужные значения аргументами, а не целый Telegram Update. Здесь нет HTTP-сервера, разбора команд, текстов ответов, эмодзи, вызовов `telegramAdapter`, вывода в консоль или непосредственных HTTP-запросов. Сценарии возвращают данные для Presentation.
+### Приветствие
+
+`startUseCase(chatId, username)` очищает активный сценарий и отправляет приветствие. Сохранённая геолокация остаётся доступной.
+
+### Погода
+
+`requestWeatherUseCase(chatId, location, initialCall)`:
+
+- При `initialCall` заменяет предыдущий диалог состоянием `{ scenario: scenarios.weather }`.
+- Читает общее состояние и определяет, ожидается ли `step: 'waitingForLocation'`.
+- Если ожидаются координаты, но `location` не передана, повторяет запрос и возвращается, не меняя состояние.
+- Если ожидаемые координаты переданы, выполняет `reverseGeoApi.reverseGeolocation`, формирует название из страны и города, затем сохраняет новые координаты и название через `locationRepository`.
+- Если ожидания нет, использует сохранённую геолокацию без повторного геокодирования. При её отсутствии вызывает `requestWeatherLocation(chatId)` и возвращается.
+- Получает прогноз, очищает активный сценарий и отправляет погоду с кнопкой смены места.
+
+`requestWeatherLocation(chatId)` — отдельный вход для кнопки смены места и случая отсутствия координат. Записывает `{ scenario: scenarios.weather, step: 'waitingForLocation' }` и запрашивает геолокацию. Прежние координаты не удаляет; они перезаписываются только после получения новых. Геокодирование новых координат ожидается до сохранения места и получения прогноза.
+
+### Конвертация валют
+
+`convertCurrencyUseCase(chatId, text, initialCall)` использует `availableCurrencies = ['USD', 'EUR', 'RUB', 'GBP', 'CNY']`:
+
+- При `initialCall` записывает `{ scenario: scenarios.convert, step: 'from', data: {} }` и предлагает исходную валюту.
+- На шаге `from` проверяет доступность кода, сохраняет `data.from`, переключается на `to` и предлагает остальные четыре валюты.
+- На шаге `to` проверяет доступность кода и отличие от `data.from`, сохраняет `data.to`, переключается на `amount` и запрашивает сумму.
+- На шаге `amount` преобразует текст через `Number(text)`. Допускается конечное число не меньше `0.1`. Получает курс через `convertCurrencyAdapter.getRate(data.from, data.to)`, умножает его на сумму, очищает сценарий и отправляет результат.
+
+Невалидный ответ повторяет вопрос текущего шага, сохраняя состояние и накопленные данные. `askSourceCurrency` и `askTargetCurrency` переиспользуют отправку соответствующих вопросов. Второй параметр `askTargetCurrency` — объект `{ fromCurrency }`.
 
 ## Adapters
 
-В Adapters находятся хранение данных и интеграции с внешними API:
+### Репозитории в памяти
 
-- `telegramAdapter.setWebhook(url)` регистрирует webhook с секретом из `TELEGRAM_WEBHOOK_SECRET`. URL формируется в `index.mjs`.
-- `telegramAdapter.sendMessage(chatId, text)` отправляет готовый текст в Telegram.
-- `weatherApiClient.getForecast(longitude, latitude)` запрашивает текущую погоду в Open-Meteo с местным часовым поясом.
-- `reverseGeoApi.reverseGeolocation(longitude, latitude)` запрашивает обратное геокодирование в Nominatim.
-- `locationRepository` из `database/user-location-repository.mjs` скрывает внутренний `Map`. Асинхронный метод `getLocation(chatId)` получает `{ latitude, longitude, location }`, а `setLocation(chatId, location)` сохраняет его и возвращает `isUpdate`. Необязательный третий аргумент `expectedLocation` позволяет записать фоновое дополнение только при совпадении текущих и исходных координат. Код вне репозитория не обращается к `Map` и не изменяет полученные объекты для сохранения данных.
+Каждый репозиторий скрывает собственный `Map`; методы асинхронные. Данные существуют только в памяти текущего процесса и теряются при его перезапуске. Код вне репозитория не обращается к `Map`; изменения сохраняются через методы репозитория.
 
-Только этот слой знает URL внешних API, токены, HTTP-методы, заголовки и формат исходящих запросов. Токен Telegram берётся из `process.env.TELEGRAM_BOT_TOKEN`. Локальные значения хранятся в `server/.env`; запуск из папки `server` — `npm start`. Адаптеры не формируют тексты ответов и не управляют HTTP-сервером.
+`locationRepository` из `database/user-location-repository.mjs`:
+
+- `getLocation(chatId)` возвращает `{ latitude, longitude, location }` либо `undefined`.
+- `setLocation(chatId, location)` сохраняет место и возвращает `isUpdate` — признак существовавшей записи.
+
+`userScenarioRepository` из `database/user-scenario-repository.mjs`:
+
+- `getScenario(chatId)` возвращает объект состояния, а не строку идентификатора.
+- `setScenario(chatId, state)` полностью заменяет состояние. Значение `undefined` означает отсутствие активного диалога.
+
+Возможные состояния:
+
+```js
+{ scenario: 'weather' }
+{ scenario: 'weather', step: 'waitingForLocation' }
+{ scenario: 'convert', step: 'from', data: {} }
+{ scenario: 'convert', step: 'to', data: { from: 'USD' } }
+{ scenario: 'convert', step: 'amount', data: { from: 'USD', to: 'EUR' } }
+```
+
+У пользователя один активный диалог. Новая стартовая команда заменяет его состояние; повторная `/convert` начинает выбор валют заново. Очистка диалога не удаляет сохранённую геолокацию.
+
+### Внешние API
+
+- `telegramAdapter.setWebhook(url)` регистрирует webhook с секретом из `TELEGRAM_WEBHOOK_SECRET`.
+- `telegramAdapter.sendMessage(chatId, text, keyboard)` отправляет готовый текст. При наличии клавиатуры задаёт `keyboard`, `resize_keyboard: true`, `one_time_keyboard: true`; иначе отправляет `remove_keyboard: true`.
+- `weatherApiClient.getForecast(longitude, latitude)` запрашивает текущую погоду в Open-Meteo с `timezone=auto` и ветром в м/с.
+- `reverseGeoApi.reverseGeolocation(longitude, latitude)` запрашивает обратное геокодирование в Nominatim на русском языке.
+- `convertCurrencyAdapter.getRate(fromCurrency, toCurrency)` запрашивает курс пары в Frankfurter по `/v2/rate/{from}/{to}`. Сумма не передаётся в API: расчёт выполняется в Application.
+
+URL внешних API, HTTP-методы, заголовки, токены и формат исходящих запросов находятся в Adapters. Токен Telegram берётся из `process.env.TELEGRAM_BOT_TOKEN`.
+
+## Локальный запуск
+
+Настройки хранятся в `server/.env`: `APP_URL`, `PORT`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`.
+
+- `npm start` из папки `server` запускает `src/index.mjs` с загрузкой `.env`, `--watch`, `--inspect` и `--experimental-network-inspection`.
+- `npm run tunnel` вызывает отдельно установленную утилиту `cloudflared` и направляет туннель на `localhost` с портом из `PORT`. Для этого скрипта `PORT` нужно задать явно.
+- Публичный адрес туннеля задаётся в `APP_URL`. Туннель обслуживает входящие webhook; исходящие запросы выполняет сам сервер.
 
 ## Связи между слоями
 
-- `index.mjs` создаёт и запускает сервер, вызывает Presentation для подключения маршрутов и Adapters для регистрации webhook.
-- Контроллер мессенджера вызывает общий обработчик в Presentation. Обработчик вызывает Application для выполнения сценариев, форматирует результат через `botMessages` и вызывает предоставленную контроллером функцию `reply`.
-- Application вызывает Adapters для хранения координат, получения погоды и геокодирования.
-- Application не зависит от Presentation и Telegram-интерфейса.
-- Adapters не зависит от Presentation и Application.
+- `index.mjs` подключает Presentation и регистрирует webhook через Adapters.
+- Telegram-контроллер передаёт Update диспетчеру Presentation.
+- Диспетчер распознаёт команды и кнопки, читает активный сценарий через репозиторий и передаёт нужные аргументы в Application.
+- Application определяет шаги, валидирует ответы, изменяет состояние, получает внешние данные через Adapters и отправляет ответы через презентер и Telegram-адаптер.
+- Презентеры формируют тексты и подписи, не управляя диалогом. Adapters хранят данные и выполняют HTTP-запросы, не разбирая команды и не формируя тексты ответов.
 
-Сохраняй это разделение при изменениях. Используй осмысленные названия сценариев, например `getWeather` и `setUserLocation`, вместо общих названий вроде `processUpdates`. Не добавляй дополнительные слои, классы или фабрики без соответствующего требования.
+Сохраняй это разделение при изменениях. Новые сценарии добавляй в `scenarios`, реализуй в Application и регистрируй один раз в `scenarioHandlers`; стартовая команда создаётся автоматически. Дополнительные кнопки регистрируй явно в `commandHandlers`. Конкретные шаги и правила проверки остаются внутри use case. Не добавляй дополнительные слои, классы или фабрики без соответствующего требования.
+
+## C4-диаграммы
+
+Актуальные диаграммы находятся в `docs/c4-architecture`: [контекст](docs/c4-architecture/context.puml), [контейнеры](docs/c4-architecture/container.puml), [компоненты](docs/c4-architecture/component.puml), [окружение разработки](docs/c4-architecture/development.puml).

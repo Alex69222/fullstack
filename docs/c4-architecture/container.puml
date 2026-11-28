@@ -3,24 +3,31 @@
 
 title Контейнеры — Бот
 
-Person(user, "Пользователь", "Выбирает место и узнаёт текущую погоду через бота")
+Person(user, "Пользователь", "Узнаёт погоду, меняет место и конвертирует валюты")
 System_Ext(telegram, "Telegram", "Доставляет обновления и предоставляет Bot API")
 System_Ext(weatherApi, "Open-Meteo", "Предоставляет текущие погодные условия по координатам")
 System_Ext(geocodingApi, "Nominatim", "Определяет страну и город по координатам")
+System_Ext(currencyApi, "Frankfurter", "Предоставляет курс валютной пары")
 
 System_Boundary(bot, "Бот") {
-  Container(backend, "Бэкенд", "Node.js / Hono / JavaScript ES-модули", "Обрабатывает webhook и команды, хранит геолокации в памяти процесса, получает и отправляет погоду")
+  Container(backend, "Бэкенд", "Node.js / Hono / JavaScript ES-модули", "Обрабатывает webhook, команды и ответы; ведёт сценарии погоды и конвертации; хранит геолокации и состояние диалогов в памяти")
 }
 
-Rel(user, telegram, "Отправляет команды и геолокацию, читает ответы")
+Rel(user, telegram, "Отправляет команды, геолокацию и сумму, выбирает кнопки")
 Rel(telegram, backend, "Доставляет обновления: POST /telegram/webhook", "HTTPS / JSON")
-Rel(backend, telegram, "Регистрирует webhook: setWebhook; отправляет ответы: sendMessage", "HTTPS / Bot API")
-Rel(backend, weatherApi, "Запрашивает текущую погоду по сохранённым координатам", "HTTPS / JSON")
-Rel(backend, geocodingApi, "Определяет название места в фоне после сохранения координат", "HTTPS / JSON")
+Rel(backend, telegram, "Регистрирует webhook; отправляет тексты и клавиатуры", "HTTPS / Bot API")
+Rel(backend, weatherApi, "Запрашивает текущую погоду по координатам", "HTTPS / JSON")
+Rel(backend, geocodingApi, "Геокодирует новые координаты перед сохранением и запросом погоды", "HTTPS / JSON")
+Rel(backend, currencyApi, "Запрашивает курс; умножает его на сумму внутри бэкенда", "HTTPS / JSON")
 
 note right of backend
-  locationRepository хранит координаты и название места
-  во внутреннем Map этого же процесса.
+  Два внутренних Map в одном процессе:
+  locationRepository — сохранённое место по chatId.
+  userScenarioRepository — scenario, step и data по chatId.
+
+  Состояние диалога очищается после результата.
+  Сохранённое место остаётся доступным.
+  Перезапуск процесса теряет оба хранилища.
 end note
 
 SHOW_LEGEND()
