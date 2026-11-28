@@ -24,4 +24,37 @@ export const telegramAdapter = {
       }),
     });
   },
+
+  async sendInlineMessage(chatId, text, keyboard) {
+    await fetch(`${this.baseUrl}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+        reply_markup: { inline_keyboard: keyboard },
+      }),
+    });
+  },
+
+  async editMessageText(chatId, messageId, text, keyboard) {
+    await fetch(`${this.baseUrl}/editMessageText`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        message_id: messageId,
+        text,
+        reply_markup: { inline_keyboard: keyboard },
+      }),
+    });
+  },
+
+  async answerCallbackQuery(callbackQueryId) {
+    await fetch(`${this.baseUrl}/answerCallbackQuery`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ callback_query_id: callbackQueryId }),
+    });
+  },
 };

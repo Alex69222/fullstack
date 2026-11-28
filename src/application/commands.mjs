@@ -3,4 +3,5 @@ export const commands = {
   weather: 'weather',
   convert: 'convert',
   joke: 'joke',
+  fact: 'fact',
 };

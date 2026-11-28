@@ -6,12 +6,14 @@ import {
 } from '../application/use-cases/request-weather-use-case.mjs';
 import { convertCurrencyUseCase } from '../application/use-cases/convert-currency-use-case.mjs';
 import { jokeUseCase } from '../application/use-cases/joke-use-case.mjs';
+import { factUseCase } from '../application/use-cases/fact-use-case.mjs';
 import { commands } from '../application/commands.mjs';
 import { userScenarioRepository } from '../adapters/database/user-scenario-repository.mjs';
 import { getCurrencyCode } from './utils/currency-presenter.mjs';
 import { botMessagesPresenter } from './utils/bot-messages-presenter.mjs';
 import { weatherPresenter } from './utils/weather-presenter.mjs';
 import { jokePresenter } from './utils/joke-presenter.mjs';
+import { factPresenter } from './utils/fact-presenter.mjs';
 
 const useCaseHandlers = new Map([
   [
@@ -30,6 +32,10 @@ const useCaseHandlers = new Map([
   [
     commands.joke,
     ({ chatId, text }, initialCall) => jokeUseCase.handle(chatId, text, initialCall),
+  ],
+  [
+    commands.fact,
+    ({ chatId }, initialCall) => factUseCase.handle(chatId, initialCall),
   ],
 ]);
 
@@ -69,21 +75,47 @@ messageHandlers.set(
   },
 );
 
+const callbackHandlers = new Map([
+  [
+    factPresenter.nextFactButton().callback_data,
+    {
+      handler: ({ chatId, messageId }) => factUseCase.tellRandomFact(chatId, messageId),
+    },
+  ],
+]);
+
 export const useCaseDispatcher = async (body) => {
-  const chatId = body?.message?.chat?.id;
+  const callbackQuery = body?.callback_query;
+  const chatId = body?.message?.chat?.id ?? callbackQuery?.message?.chat?.id;
   const text = body?.message?.text;
   const location = body?.message?.location;
   const username = body?.message?.from?.first_name;
-  const message = { chatId, text, location, username };
+  const messageId = callbackQuery?.message?.message_id;
+  const message = { chatId, text, location, username, messageId };
 
   const state = await userScenarioRepository.getScenario(chatId);
-  const action = messageHandlers.get(text);
+
+  if (callbackQuery) {
+    await telegramAdapter.answerCallbackQuery(callbackQuery.id);
+
+    if (chatId === undefined || messageId === undefined) {
+      return;
+    }
+  }
+
+  const action = callbackQuery
+    ? callbackHandlers.get(callbackQuery.data)
+    : messageHandlers.get(text);
 
   if (
     action &&
     (action.requiredScenario === undefined || action.requiredScenario === state?.scenario)
   ) {
     await action.handler(message);
+    return;
+  }
+
+  if (callbackQuery) {
     return;
   }
 
