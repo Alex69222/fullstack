@@ -11,6 +11,11 @@ export const reverseGeoApiClient = {
     const response = await fetch(url, {
       headers: { 'User-Agent': 'fullstack-incubator-weather-bot' },
     });
+
+    if (!response.ok) {
+      throw new Error(`Ошибка HTTP: ${response.status}`);
+    }
+
     return response.json();
   },
 

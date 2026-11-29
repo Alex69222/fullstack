@@ -25,14 +25,14 @@ export const requestWeatherUseCase = {
     let userLocation;
 
     if (waitingForLocation) {
-      const reversedGeoLocation = await reverseGeoApiClient.reverseGeolocation(
+      const { country, city } = await reverseGeoApiClient.getCountryAndCity(
         location.longitude,
         location.latitude,
       );
 
       userLocation = {
         ...location,
-        location: [reversedGeoLocation.address?.country, reversedGeoLocation.address?.city]
+        location: [country, city]
           .filter(Boolean)
           .join(', '),
       };
