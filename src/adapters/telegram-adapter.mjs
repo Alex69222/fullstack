@@ -53,18 +53,15 @@ export const telegramAdapter = {
   },
 
   async sendInlineMessage(chatId, text, keyboard) {
-    const response = await fetch(`${this.baseUrl}/sendMessage`, {
+    await fetch(`${this.baseUrl}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         chat_id: chatId,
         text,
-        reply_markup: { remove_keyboard: true },
+        reply_markup: { inline_keyboard: keyboard },
       }),
     });
-
-    const { result } = await response.json();
-    await this.editMessageText(chatId, result.message_id, text, keyboard);
   },
 
   async editMessageText(chatId, messageId, text, keyboard) {
