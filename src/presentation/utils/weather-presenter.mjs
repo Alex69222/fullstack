@@ -2,7 +2,7 @@ import { weatherMessagePresenter } from './weather-message-presenter.mjs';
 
 export const weatherPresenter = {
   serviceUnavailable() {
-    return 'Извините, погодный сервис временно недоступен. Попробуйте позже.';
+    return 'Погодный сервис временно недоступен. Попробуйте позже.';
   },
 
   locationSaved(isUpdate) {

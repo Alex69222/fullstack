@@ -10,6 +10,12 @@ export const showDogPictureUseCase = {
     }
 
     const imageUrl = await dogApiClient.getRandomImage();
+
+    if (imageUrl.error === true) {
+      await telegramAdapter.sendMessage(chatId, dogPresenter.serviceUnavailable());
+      return;
+    }
+
     const keyboard = dogPresenter.pictureKeyboard();
 
     if (messageId !== undefined) {
