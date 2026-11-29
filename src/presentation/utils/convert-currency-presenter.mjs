@@ -1,6 +1,10 @@
 import { currencyPresenter } from './currency-presenter.mjs';
 
 export const convertCurrencyPresenter = {
+  serviceUnavailable() {
+    return 'Сервис курсов валют временно недоступен. Попробуйте позже.';
+  },
+
   sourceCurrencySelection(availableCurrencies) {
     const buttons = availableCurrencies.map((currency) => currencyPresenter[currency] ?? currency);
 

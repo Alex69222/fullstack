@@ -59,8 +59,15 @@ export const convertCurrencyUseCase = {
         return;
       }
 
-      const { rate } = await frankfurterApiClient.getRate(state.data.from, state.data.to);
-      const result = amount * rate;
+      const rateData = await frankfurterApiClient.getRate(state.data.from, state.data.to);
+
+      if (rateData.error === true) {
+        await userScenarioRepository.setScenario(chatId, undefined);
+        await telegramAdapter.sendMessage(chatId, convertCurrencyPresenter.serviceUnavailable());
+        return;
+      }
+
+      const result = amount * rateData.rate;
       await userScenarioRepository.setScenario(chatId, undefined);
       telegramAdapter.sendMessage(
         chatId,
