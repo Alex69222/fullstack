@@ -1,0 +1,65 @@
+@startuml currency_exchange
+title Конвертация валют — пользовательские сценарии
+caption По спецификации docs/specs/01-currency-exchange.md
+
+hide footbox
+skinparam maxMessageSize 550
+skinparam sequenceMessageAlign left
+
+actor "Пользователь" as User
+participant "Система" as System
+
+note over User, System
+  Команда определяется по первому слову.
+  Регистр команды и валют, суффикс @имя_бота
+  и лишние пробелы не влияют на обработку.
+end note
+
+== Приветствие ==
+User -> System: /start
+alt Имя пользователя есть
+  System --> User: 👋 Привет, Аня! Вот что я умею:\n/convert <сумма> <из валюты> <в валюту> — конвертация валют.\nНапример: /convert 100 USD EUR
+else Имени нет
+  System --> User: 👋 Привет! Вот что я умею:\n/convert <сумма> <из валюты> <в валюту> — конвертация валют.\nНапример: /convert 100 USD EUR
+end
+
+== Конвертация ==
+User -> System: /convert <сумма> <из валюты> <в валюту>
+note over User, System
+  Примеры: /convert 100 usd eur;
+  /Convert@MyBot 12,5 EUR RUB.
+  Сумма положительная, дробная часть через точку или запятую.
+end note
+
+alt Не хватает параметров или неверный формат суммы / кода валюты
+  note right of System
+    Примеры: /convert; /convert 100 USD;
+    /convert abc USD EUR; сумма 0 или отрицательная.
+  end note
+  System --> User: 🤔 Не понял запрос.\nФормат: /convert <сумма> <из валюты> <в валюту>\nНапример: /convert 100 USD EUR
+else Сервис не знает валюту, например XXX
+  System --> User: ❌ Не знаю такую валюту (XXX).\nФормат: /convert <сумма> <из валюты> <в валюту>\nНапример: /convert 100 USD EUR
+else Сервис курсов недоступен или ответил ошибкой
+  System --> User: ⚠️ Сервис курсов сейчас недоступен, попробуй позже.
+else Валюты совпадают, например /convert 100 USD USD
+  System --> User: 💱 100 USD = 100 USD\nКурс на <дату курса>: 1 USD = 1 USD
+else Успешный пересчёт разных валют
+  System --> User: 💱 100 USD = 89.318 EUR\nКурс на 2026-11-10: 1 USD = 0.89318 EUR
+end
+
+note over User, System
+  Успех: сумма результата, валюты, курс и дата курса из сервиса.
+  Результат — до 4 знаков после запятой;
+  разделитель тысяч — запятая, например 1,152.375.
+  Коды валют буквенные, поддерживаемые сервисом, включая BTC.
+end note
+
+== Ответ по умолчанию ==
+User -> System: Обычный текст («привет»), неизвестная команда (/foo)\nили сообщение без текста (стикер, фото)
+System --> User: Рад буду помочь, выбери команду:\n/convert <сумма> <из валюты> <в валюту> — конвертация, например /convert 100 USD EUR
+
+note over System
+  Обновления без нового сообщения игнорируются.
+end note
+
+@enduml
