@@ -1,4 +1,8 @@
 export const factPresenter = {
+  serviceUnavailable() {
+    return 'Сервис фактов временно недоступен. Попробуйте позже.';
+  },
+
   nextFactButton() {
     return {
       text: 'Ещё факт',

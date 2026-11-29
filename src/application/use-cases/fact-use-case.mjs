@@ -14,6 +14,12 @@ export const factUseCase = {
 
   async tellRandomFact(chatId, messageId) {
     const fact = await uselessFactsApiClient.getRandomFact();
+
+    if (fact.error === true) {
+      await telegramAdapter.sendMessage(chatId, factPresenter.serviceUnavailable());
+      return;
+    }
+
     const { text, keyboard } = factPresenter.fact(fact);
 
     if (messageId !== undefined) {
