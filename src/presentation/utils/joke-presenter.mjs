@@ -1,4 +1,8 @@
 export const jokePresenter = {
+  serviceUnavailable() {
+    return 'Сервис шуток временно недоступен. Попробуйте позже.';
+  },
+
   randomJokeButton() {
     return 'Случайная шутка';
   },

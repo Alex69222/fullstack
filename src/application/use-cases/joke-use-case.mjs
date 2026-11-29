@@ -51,6 +51,10 @@ export const jokeUseCase = {
   async getCategories(chatId) {
     const categories = await jokeApiClient.getCategories();
 
+    if (categories.error === true) {
+      return this.handleApiError(chatId);
+    }
+
     await userScenarioRepository.setScenario(chatId, {
       scenario: commands.joke,
       step: 'categorySelection',
@@ -69,6 +73,11 @@ export const jokeUseCase = {
     });
 
     const joke = await jokeApiClient.getJoke();
+
+    if (joke.error === true) {
+      return this.handleApiError(chatId);
+    }
+
     const jokeText = jokePresenter.joke(joke);
     const { keyboard } = jokePresenter.jokeMenu();
     await telegramAdapter.sendMessage(chatId, jokeText, keyboard);
@@ -81,8 +90,18 @@ export const jokeUseCase = {
     }
 
     const joke = await jokeApiClient.getJoke(category);
+
+    if (joke.error === true) {
+      return this.handleApiError(chatId);
+    }
+
     const jokeText = jokePresenter.joke(joke);
     const keyboard = jokePresenter.jokeCategoryKeyboard();
     await telegramAdapter.sendMessage(chatId, jokeText, keyboard);
+  },
+
+  async handleApiError(chatId) {
+    await userScenarioRepository.setScenario(chatId, undefined);
+    await telegramAdapter.sendMessage(chatId, jokePresenter.serviceUnavailable());
   },
 };
