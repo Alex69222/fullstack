@@ -12,7 +12,16 @@ export const weatherApiClient = {
     url.searchParams.set('wind_speed_unit', 'ms');
     url.searchParams.set('timezone', 'auto');
 
-    const response = await fetch(url);
-    return response.json();
+    try {
+      const response = await fetch(url);
+
+      if (!response.ok) {
+        throw new Error(`Ошибка HTTP: ${response.status}`);
+      }
+
+      return await response.json();
+    } catch {
+      return { error: true };
+    }
   },
 };

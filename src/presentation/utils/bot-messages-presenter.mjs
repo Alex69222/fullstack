@@ -1,4 +1,8 @@
 export const botMessagesPresenter = {
+  apiError() {
+    return 'Произошла не зависящая от нас ошибка. Попробуйте повторить попытку позже.';
+  },
+
   availableCommands(commands) {
     return {
       text: 'Братишка, вот что я могу',

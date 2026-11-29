@@ -54,6 +54,11 @@ export const requestWeatherUseCase = {
 
     await userScenarioRepository.setScenario(chatId, undefined);
 
+    if (forecast.error === true) {
+      await telegramAdapter.sendMessage(chatId, weatherPresenter.serviceUnavailable());
+      return;
+    }
+
     telegramAdapter.sendMessage(
       chatId,
       weatherPresenter.weather({ forecast, location: userLocation.location }),
