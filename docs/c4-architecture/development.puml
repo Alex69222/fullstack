@@ -3,30 +3,37 @@
 
 title Окружение разработки — Бот
 
-System_Ext(telegram, "Telegram", "Доставляет обновления и предоставляет Bot API")
+System_Ext(telegram, "Telegram", "Доставляет сообщения и callbacks; предоставляет Bot API")
 System_Ext(weatherApi, "Open-Meteo", "api.open-meteo.com: текущая погода")
 System_Ext(geocodingApi, "Nominatim", "nominatim.openstreetmap.org: обратное геокодирование")
 System_Ext(currencyApi, "Frankfurter", "api.frankfurter.dev: курсы валют")
+System_Ext(jokeApi, "JokeAPI", "v2.jokeapi.dev: категории и шутки в safe-mode")
+System_Ext(factsApi, "Useless Facts", "uselessfacts.jsph.pl: случайные факты")
+System_Ext(dogApi, "Dog CEO", "dog.ceo: API; images.dog.ceo: фотографии")
 
 Deployment_Node(cloudflare, "Инфраструктура Cloudflare", "Cloudflare Tunnel") {
   Container_Ext(publicEndpoint, "Публичный HTTPS-адрес", "Cloudflare Tunnel", "Адрес туннеля задаётся в APP_URL; принимает POST /telegram/webhook")
 }
 
 Deployment_Node(local, "Компьютер разработчика", "Локальное окружение") {
-  Container(tunnel, "Клиент туннеля", "cloudflared", "npm run tunnel: перенаправляет запросы на localhost; порт читает из PORT в .env")
+  Container(tunnel, "Клиент туннеля", "cloudflared", "npm run tunnel: перенаправляет запросы на localhost; читает PORT из окружения или .env")
 
   Deployment_Node(runtime, "Среда выполнения", "Node.js") {
-    Container(backend, "Бэкенд", "Hono / @hono/node-server", "npm start: src/index.mjs; команды, кнопки и диалоги; геолокации и общее состояние сценариев хранятся в памяти")
+    Container(backend, "Бэкенд", "Hono / @hono/node-server / ES-модули .mjs", "npm start: src/index.mjs; шесть use case; команды, диалоги и callbacks; геолокации и состояние диалогов в памяти")
   }
 }
 
-Rel(telegram, publicEndpoint, "Доставляет обновления: POST /telegram/webhook", "HTTPS / JSON")
+Rel(telegram, publicEndpoint, "POST /telegram/webhook: message и callback_query", "HTTPS / JSON")
 Rel(publicEndpoint, tunnel, "Передаёт запросы через туннель", "Cloudflare Tunnel")
-Rel(tunnel, backend, "Перенаправляет запросы на порт из PORT", "HTTP / localhost")
-Rel(backend, telegram, "Регистрирует публичный URL webhook; отправляет тексты и клавиатуры", "HTTPS / Bot API")
-Rel(backend, weatherApi, "Запрашивает погоду напрямую", "HTTPS / JSON")
-Rel(backend, geocodingApi, "Геокодирует новые координаты перед сохранением", "HTTPS / JSON")
-Rel(backend, currencyApi, "Запрашивает курс для расчёта конвертации", "HTTPS / JSON")
+Rel(tunnel, backend, "Перенаправляет запросы на PORT; сервер по умолчанию слушает 3000", "HTTP / localhost")
+Rel(backend, telegram, "Устанавливает webhook; отправляет ответы и URL фото; подтверждает callbacks; обновляет текст и фото", "HTTPS / Bot API")
+Rel(backend, weatherApi, "Получает текущую погоду по координатам", "HTTPS / JSON")
+Rel(backend, geocodingApi, "Получает страну и город нового места", "HTTPS / JSON")
+Rel(backend, currencyApi, "Получает курс для расчёта конвертации", "HTTPS / JSON")
+Rel(backend, jokeApi, "Получает категории и шутки в safe-mode", "HTTPS / JSON")
+Rel(backend, factsApi, "Получает случайный факт", "HTTPS / JSON")
+Rel(backend, dogApi, "Получает URL случайной фотографии", "HTTPS / JSON")
+Rel(telegram, dogApi, "Загружает фотографию по URL", "HTTPS / изображение")
 
 note right of backend
   Настройки загружаются из server/.env:
@@ -38,13 +45,15 @@ note right of backend
   npm start включает ""--watch"", ""--inspect""
   и ""--experimental-network-inspection"".
 
-  npm run tunnel использует отдельно установленный cloudflared,
-  читает PORT из .env и подставляет его в адрес localhost.
-  Для туннеля PORT задаётся явно.
+  npm run tunnel использует отдельно установленный cloudflared.
+  Скрипт загружает .env через Node.js; PORT задаётся явно,
+  поскольку у скрипта туннеля нет значения по умолчанию.
 
-  Cloudflare Tunnel принимает входящие webhook.
-  Исходящие запросы к API выполняет сам Node.js.
-  При перезапуске процесса геолокации и диалоги теряются.
+  Cloudflare Tunnel обслуживает входящие webhook.
+  Все исходящие запросы к API выполняет сам Node.js.
+  Файлы фотографий загружает Telegram, бэкенд передаёт URL.
+  Перезапуск, в том числе из-за --watch, теряет оба Map:
+  сохранённые геолокации и активные диалоги.
 end note
 
 SHOW_LEGEND()
