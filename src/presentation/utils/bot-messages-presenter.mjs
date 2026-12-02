@@ -1,20 +1,21 @@
+import { commandHelp } from './command-help.mjs';
+
 export const botMessagesPresenter = {
   apiError() {
     return 'Произошла не зависящая от нас ошибка. Попробуйте повторить попытку позже.';
   },
 
-  availableCommands(commands) {
+  availableCommands(commands, userFirstName) {
+    const greeting = userFirstName ? `👋 Привет, ${userFirstName}!` : '👋 Привет!';
+    const helpText = commands
+      .map((command) => commandHelp.get(command))
+      .filter(Boolean)
+      .map(({ format, description, example }) => `${format} — ${description}.\nНапример: ${example}`)
+      .join('\n');
+
     return {
-      text: 'Братишка, вот что я могу',
+      text: `${greeting} Вот что я умею:\n${helpText}`,
       keyboard: commands.map((command) => [command]),
     };
-  },
-
-  echo(text) {
-    return `Ха-ха, я за тобой повторяю: ${text}`;
-  },
-
-  commandUsed(command) {
-    return `Ты использовал команду ${command}`;
   },
 };
