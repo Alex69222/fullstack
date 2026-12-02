@@ -17,25 +17,32 @@ export const weatherPresenter = {
     return 'Погодный сервис временно недоступен. Попробуйте позже.';
   },
 
-
-  weather({ forecast, location }) {
-    const { current } = forecast;
-    const { emoji, description } = weatherMessagePresenter[current.weather_code];
-    const time = current.time.split('T')[1];
+  weather({ current, location }) {
+    const [date, time] = location.localtime.split(' ');
+    const emoji = current.condition.code === 1000 && !current.is_day
+      ? '🌙'
+      : weatherMessagePresenter[current.condition.code];
+    const snowCodes = [
+      1066, 1069, 1114, 1117, 1204, 1207, 1210, 1213, 1216, 1219, 1222,
+      1225, 1237, 1249, 1252, 1255, 1258, 1261, 1264, 1279, 1282,
+    ];
+    const precipitationEmoji = snowCodes.includes(current.condition.code) ? '🌨️' : '🌧️';
 
     return [
-      ...(location ? [`📍 ${location}`, ''] : []),
-      `${emoji} ${description}`,
+      `📍 ${location.name}, ${location.country}`,
       '',
-      `🌡️ Температура: ${current.temperature_2m} °C`,
-      `🧣 Ощущается как: ${current.apparent_temperature} °C`,
-      `💨 Ветер: ${current.wind_speed_10m} м/с`,
-      `💧 Влажность: ${current.relative_humidity_2m}%`,
-      ...(current.rain > 0
-        ? [`🌧️ Дождь за последние ${current.interval / 60} мин: ${current.rain} мм`]
+      `${emoji} ${current.condition.text}`,
+      '',
+      `🌡️ Температура: ${current.temp_c} °C`,
+      `🧣 Ощущается как: ${current.feelslike_c} °C`,
+      `💨 Ветер: ${current.wind_kph} км/ч`,
+      `💧 Влажность: ${current.humidity}%`,
+      ...(current.precip_mm > 0
+        ? [`${precipitationEmoji} Осадки: ${current.precip_mm} мм`]
         : []),
       '',
-      `🕒 Данные на ${time} по местному времени (${forecast.timezone_abbreviation})`,
+      `📅 Дата: ${date}`,
+      `🕒 Местное время: ${time}`,
     ].join('\n');
   },
 };

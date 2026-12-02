@@ -5,6 +5,7 @@ export const weatherApiClient = {
     const url = new URL(this.baseUrl);
     url.searchParams.set('key', process.env.WEATHER_API_KEY);
     url.searchParams.set('q', city);
+    url.searchParams.set('lang', 'ru');
 
     try {
       const response = await fetch(url);

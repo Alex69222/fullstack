@@ -23,6 +23,6 @@ export const weatherUseCase = {
       return;
     }
 
-    await telegramAdapter.sendMessage(chatId, JSON.stringify(forecast, null, 2));
+    await telegramAdapter.sendMessage(chatId, weatherPresenter.weather(forecast));
   },
 };
