@@ -1,13 +1,14 @@
 import { telegramAdapter } from '../adapters/telegram-adapter.mjs';
 import { startUseCase } from '../application/use-cases/start-use-case.mjs';
 import { requestWeatherUseCase } from '../application/use-cases/request-weather-use-case.mjs';
-import { convertCurrencyUseCase } from '../application/use-cases/convert-currency-use-case.mjs';
+// import { convertCurrencyUseCase } from '../application/use-cases/convert-currency-use-case.mjs';
+import { ConvertUseCurrencyDowngrade } from '../application/use-cases/convert-currency-use-case-downgrade.mjs';
 import { jokeUseCase } from '../application/use-cases/joke-use-case.mjs';
 import { factUseCase } from '../application/use-cases/fact-use-case.mjs';
 import { showDogPictureUseCase } from '../application/use-cases/show-dog-picture-use-case.mjs';
 import { commands } from '../application/commands.mjs';
 import { userScenarioRepository } from '../adapters/database/user-scenario-repository.mjs';
-import { getCurrencyCode } from './utils/currency-presenter.mjs';
+// import { getCurrencyCode } from './utils/currency-presenter.mjs';
 import { botMessagesPresenter } from './utils/bot-messages-presenter.mjs';
 import { weatherPresenter } from './utils/weather-presenter.mjs';
 import { jokePresenter } from './utils/joke-presenter.mjs';
@@ -25,8 +26,9 @@ const useCaseHandlers = new Map([
   ],
   [
     commands.convert,
-    ({ chatId, text }, initialCall) =>
-      convertCurrencyUseCase.handle(chatId, getCurrencyCode(text) ?? text, initialCall),
+    // ({ chatId, text }, initialCall) =>
+    //   convertCurrencyUseCase.handle(chatId, getCurrencyCode(text) ?? text, initialCall),
+    ({ chatId, text }) => ConvertUseCurrencyDowngrade.handle(chatId, text),
   ],
   [
     commands.joke,
