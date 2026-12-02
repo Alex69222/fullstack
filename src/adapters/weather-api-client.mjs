@@ -1,27 +1,27 @@
 export const weatherApiClient = {
-  baseUrl: 'https://api.open-meteo.com/v1/forecast',
+  baseUrl: 'https://api.weatherapi.com/v1/current.json',
 
-  async getForecast(longitude, latitude) {
+  async getForecast(city) {
     const url = new URL(this.baseUrl);
-    url.searchParams.set('longitude', longitude);
-    url.searchParams.set('latitude', latitude);
-    url.searchParams.set(
-      'current',
-      'temperature_2m,rain,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m',
-    );
-    url.searchParams.set('wind_speed_unit', 'ms');
-    url.searchParams.set('timezone', 'auto');
+    url.searchParams.set('key', process.env.WEATHER_API_KEY);
+    url.searchParams.set('q', city);
 
     try {
       const response = await fetch(url);
+      const body = await response.json();
+
+      if (response.status === 400 && body.error?.code === 1006) {
+        return { error: true, reason: 'cityNotFound', city };
+      }
 
       if (!response.ok) {
         throw new Error(`Ошибка HTTP: ${response.status}`);
       }
 
-      return await response.json();
-    } catch {
-      return { error: true };
+      return body;
+    } catch (error){
+      console.log(error)
+      return { error: true, reason: 'serviceUnavailable' };
     }
   },
 };

@@ -24,7 +24,7 @@ export const convertCurrencyUseCase = {
 
     const rateData = await frankfurterApiClient.getRate(sourceCurrency, targetCurrency);
 
-    if (rateData.error === true) {
+    if (rateData.error) {
       if (rateData.currency) {
         await telegramAdapter.sendMessage(
           chatId,

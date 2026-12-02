@@ -1,23 +1,22 @@
 import { weatherMessagePresenter } from './weather-message-presenter.mjs';
+import { commands } from '../../application/commands.mjs';
+import { commandHelp } from './command-help.mjs';
 
 export const weatherPresenter = {
+  cityRequired() {
+    const { format, example } = commandHelp.get(commands.weather);
+    return `🤔 Не указан город.\nФормат: ${format}\nНапример: ${example}`;
+  },
+
+  cityNotFound(city) {
+    const { format, example } = commandHelp.get(commands.weather);
+    return `❌ Не нашёл город «${city}».\nФормат: ${format}\nНапример: ${example}`;
+  },
+
   serviceUnavailable() {
     return 'Погодный сервис временно недоступен. Попробуйте позже.';
   },
 
-  locationSaved(isUpdate) {
-    return isUpdate
-      ? 'Обновили интересующую тебя геолокацию. Теперь сможешь узнавать, какая там погода.'
-      : 'Добавили интересующую тебя геолокацию. Теперь можешь узнавать у меня погоду.';
-  },
-
-  locationRequired() {
-    return 'Друг, поделись геолокацией, тогда я смогу сообщать тебе прогноз погоды.';
-  },
-
-  changeLocationButton() {
-    return '📍 Изменить место';
-  },
 
   weather({ forecast, location }) {
     const { current } = forecast;
