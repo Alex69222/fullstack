@@ -3,26 +3,17 @@
 
 title Контекст системы — Бот
 
-Person(user, "Пользователь", "Узнаёт погоду, конвертирует валюты, читает шутки и факты, смотрит фотографии собак")
-System(bot, "Бот", "Ведёт диалоги в Telegram; хранит выбранное место; получает погоду, курсы валют, шутки, факты и фотографии")
-System_Ext(telegram, "Telegram", "Доставляет сообщения и callbacks; предоставляет Bot API")
-System_Ext(weatherApi, "Open-Meteo", "Предоставляет текущую погоду по координатам")
-System_Ext(geocodingApi, "Nominatim", "Определяет страну и город по координатам")
+Person(user, "Пользователь", "Конвертирует валюты и узнаёт текущую погоду в городе")
+System(bot, "Бот", "Обрабатывает команды /start, /convert и /weather в Telegram")
+System_Ext(telegram, "Telegram", "Доставляет обновления и предоставляет Bot API")
+System_Ext(weatherApi, "WeatherAPI.com", "Предоставляет текущую погоду по названию города")
 System_Ext(currencyApi, "Frankfurter", "Предоставляет курс валютной пары")
-System_Ext(jokeApi, "JokeAPI", "Предоставляет категории и шутки")
-System_Ext(factsApi, "Useless Facts", "Предоставляет случайные факты")
-System_Ext(dogApi, "Dog CEO", "Возвращает URL случайной фотографии; хранит изображения")
 
-Rel(user, telegram, "Вводит slash-команды или русские команды с эмодзи; выбирает кнопки; передаёт геолокацию и сумму")
-Rel(telegram, bot, "Доставляет сообщения, геолокацию и callback_query")
-Rel(bot, telegram, "Отправляет тексты, фотографии и клавиатуры; подтверждает callbacks; обновляет факт или фото в существующем сообщении")
-Rel(bot, weatherApi, "Получает текущую погоду по координатам")
-Rel(bot, geocodingApi, "Получает страну и город нового места")
-Rel(bot, currencyApi, "Получает курс для расчёта конвертации")
-Rel(bot, jokeApi, "Получает категории и шутки в safe-mode")
-Rel(bot, factsApi, "Получает случайный факт")
-Rel(bot, dogApi, "Получает URL случайной фотографии")
-Rel(telegram, dogApi, "Загружает фотографию по переданному ботом URL", "HTTPS")
+Rel(user, telegram, "Отправляет команды с параметрами и получает ответы")
+Rel(telegram, bot, "Доставляет обновления через webhook", "HTTPS / JSON")
+Rel(bot, telegram, "Получает информацию о боте, регистрирует webhook и отправляет текстовые ответы", "HTTPS / Bot API")
+Rel(bot, weatherApi, "Получает текущую погоду; API-ключ и lang=ru", "HTTPS / JSON")
+Rel(bot, currencyApi, "Получает курс для расчёта конвертации", "HTTPS / JSON")
 
 SHOW_LEGEND()
 @enduml

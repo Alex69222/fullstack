@@ -1,13 +1,14 @@
 # Telegram-бот
 
-Бот на Node.js и Hono: приветствует пользователя и конвертирует валюты по курсу Frankfurter API. Конвертация выполняется одной командой, без пошагового диалога и состояния пользователя.
+Бот на Node.js и Hono: приветствует пользователя, конвертирует валюты по курсу Frankfurter API и показывает текущую погоду в городе через WeatherAPI.com. Каждый сценарий выполняется одной командой.
 
 ## Команды
 
 | Команда | Действие |
 | --- | --- |
-| `/start` | Приветствие с именем пользователя или без него, формат и пример конвертации |
+| `/start` | Приветствие с именем пользователя или без него, форматы и примеры конвертации и погоды |
 | `/convert <сумма> <из валюты> <в валюту>` | Пересчёт суммы с выводом результата, курса и даты курса |
+| `/weather <город>` | Текущая погода в городе, название которого может состоять из нескольких слов |
 
 Примеры:
 
@@ -15,20 +16,23 @@
 /start
 /convert 100 USD EUR
 /convert 12,5 EUR RUB
+/weather Минск
+/weather New York
 ```
 
 Команды находятся в [commands.mjs](src/application/commands.mjs). Регистр команды и валют не важен; лишние пробелы не влияют на обработку. Форматы, описания и примеры для справки находятся в `commandHelp` в [command-help.mjs](src/presentation/utils/command-help.mjs). `/start` в справке повторно не перечисляется.
 
-В личном чате обычный текст, неизвестная команда или сообщение без текста получают ответ «Рад буду помочь, выбери команду:» с форматом и примером `/convert`.
+В личном чате обычный текст, неизвестная команда или сообщение без текста получают ответ «Рад буду помочь, выбери команду:» с форматами и примерами `/convert` и `/weather`.
 
-В группах и супергруппах бот реагирует только на обращения с собственным `@username` в первом слове:
+В группах и супергруппах бот реагирует только на обращения с собственным `@username` (имя бота) в первом слове:
 
 ```text
 /convert@MyBot 100 USD EUR
 /start@MyBot
+/weather@MyBot Нижний Новгород
 ```
 
-`MyBot` нужно заменить на username бота. Сообщения без адресата и обращения к другим ботам игнорируются. Неизвестная команда с нашим суффиксом получает справку.
+`MyBot` нужно заменить на `username` (имя бота). Сообщения без адресата и обращения к другим ботам игнорируются. Неизвестная команда с нашим суффиксом получает справку.
 
 ## Локальный запуск
 
@@ -40,14 +44,23 @@
    npm install
    ```
 
-2. Создать `server/.env`:
+2. Скопировать [.env.example](.env.example) в `.env` из папки `server`:
 
-   ```dotenv
-   APP_URL=https://example.trycloudflare.com
-   PORT=3000
-   TELEGRAM_BOT_TOKEN=токен_бота
-   TELEGRAM_WEBHOOK_SECRET=секрет_webhook
+   ```sh
+   cp .env.example .env
    ```
+
+   Заполнить настройки:
+
+   | Переменная | Значение |
+   | --- | --- |
+   | `APP_URL` | Публичный HTTPS-адрес туннеля |
+   | `PORT` | Локальный порт сервера, например `3000` |
+   | `TELEGRAM_BOT_TOKEN` | Токен Telegram-бота |
+   | `TELEGRAM_WEBHOOK_SECRET` | Секрет для регистрации и проверки webhook |
+   | `WEATHER_API_KEY` | API-ключ WeatherAPI.com из [личного кабинета](https://www.weatherapi.com/my/) |
+
+   `.env` исключён из Git; `.env.example` содержит только примеры и заглушки.
 
 3. Запустить туннель:
 
@@ -74,6 +87,7 @@
 
 ```text
 server/
+  .env.example
   README.md
   AGENTS.md
   USE_CASE_DIAGRAM_RULES.md
@@ -81,8 +95,10 @@ server/
   docs/
     specs/
       01-currency-exchange.md
+      02-weather.md
     use-cases/
       01-currency-exchange.puml
+      02-weather.puml
     c4-architecture/
   src/
     index.mjs
@@ -94,17 +110,19 @@ server/
         command-help.mjs
         convert-currency-presenter.mjs
         start-presenter.mjs
+        weather-presenter.mjs
+        weather-message-presenter.mjs
     application/
       commands.mjs
       use-cases/
         convert-currency-use-case.mjs
         start-use-case.mjs
+        weather-use-case.mjs
     adapters/
       telegram-adapter.mjs
       frankfurter-api-client.mjs
+      weather-api-client.mjs
 ```
-
-В репозитории также остаются адаптеры, репозитории и презентеры погоды, шуток, фактов и фотографий собак. Их use case удалены, соответствующие команды и обработчики не подключены. Репозитории состояния диалога и геолокации текущими use case не используются.
 
 ## Архитектура
 
@@ -113,7 +131,7 @@ server/
 | Часть | Ответственность |
 | --- | --- |
 | Presentation | Приём Telegram Update, выбор обработчика, проверка адресата в группах, формирование текстов |
-| Application | Проверка параметров конвертации, запрос курса, расчёт результата и отправка ответа |
+| Application | Проверка параметров команд, запрос курса или погоды, расчёт конвертации и отправка ответа |
 | Adapters | Исходящие HTTP-запросы и хранение информации о боте |
 | `index.mjs` | Сборка приложения, получение информации о боте, запуск сервера и регистрация webhook |
 
@@ -131,28 +149,30 @@ Application импортирует презентеры из Presentation и о�
 
 ### Диспетчер
 
-[use-case-dispatcher.mjs](src/presentation/use-case-dispatcher.mjs) использует одну `Map` — `useCaseSelector`. Она связывает `/start` и `/convert` с функциями вызова соответствующих use case.
+[use-case-dispatcher.mjs](src/presentation/use-case-dispatcher.mjs) использует одну `Map` — `useCaseSelector`. Она связывает `/start`, `/convert` и `/weather` с функциями вызова соответствующих use case.
 
 Порядок обработки:
 
 1. Если в обновлении нет `body.message`, завершить обработку. Редактирования, публикации каналов и callback-обновления игнорируются.
-2. Из первого слова текста выделить команду и необязательный суффикс `@username`, привести их к нижнему регистру.
-3. Для `group` и `supergroup` проверить суффикс по `telegramAdapter.botInfo.username`. Без совпадающего адресата завершить обработку.
+2. Из первого слова текста выделить команду и необязательный суффикс `@username` (имя бота), привести их к нижнему регистру.
+3. Для `group` и `supergroup` проверить суффикс по `telegramAdapter.botInfo.username` (имя бота). Без совпадающего адресата завершить обработку.
 4. Найти обработчик в `useCaseSelector`, вызвать его и завершить обработку.
 5. Если обработчика нет, отправить справку через `botMessagesPresenter.availableCommands`.
 
-Диспетчер передаёт `body` в `startUseCase.handle`, а `chatId` и полный исходный текст — в `convertCurrencyUseCase.handle`.
+Диспетчер передаёт `body` в `startUseCase.handle`, а `chatId` и полный исходный текст — в `convertCurrencyUseCase.handle` и `weatherUseCase.handle`.
 
 ### Презентеры
 
 | Модуль | Назначение |
 | --- | --- |
-| `startPresenter` | Приветствие с именем или без него и справка по конвертации |
+| `startPresenter` | Приветствие с именем или без него и справка по конвертации и погоде |
 | `botMessagesPresenter` | Ответ по умолчанию со списком доступных действий |
-| `commandHelp`, `formatCommandHelp` | Формат, описание, пример `/convert` и сборка текста справки |
+| `commandHelp`, `formatCommandHelp` | Форматы, описания, примеры `/convert` и `/weather`, сборка текста справки |
 | `convertCurrencyPresenter` | Ошибки ввода, неизвестная валюта, недоступность сервиса, результаты для одинаковых и разных валют |
+| `weatherPresenter` | Текущая погода, подсказки для отсутствующего и ненайденного города, недоступность сервиса |
+| `weatherMessagePresenter` | Соответствие кодов WeatherAPI погодным эмодзи |
 
-Текущие ответы отправляются без клавиатуры. `telegramAdapter.sendMessage` при отсутствии `keyboard` удаляет прежнюю обычную клавиатуру.
+`telegramAdapter.sendMessage` при отсутствии `keyboard` удаляет прежнюю обычную клавиатуру.
 
 ## Application
 
@@ -167,6 +187,9 @@ Application импортирует презентеры из Presentation и о�
 
 /convert <сумма> <из валюты> <в валюту> — конвертация валют.
 Например: /convert 100 USD EUR
+
+/weather <город> — погода сейчас.
+Например: /weather Минск
 ```
 
 Если имя отсутствует, сообщение начинается с «👋 Привет!».
@@ -179,7 +202,7 @@ Application импортирует презентеры из Presentation и о�
 2. Заменяет запятую в сумме на точку, преобразует её через `Number`. Обе валюты приводит к верхнему регистру.
 3. Проверяет, что сумма — конечное число больше нуля, а валюты — строки из латинских букв. При ошибке отправляет `invalidRequest()` с форматом и примером.
 4. Запрашивает курс через `frankfurterApiClient.getRate(sourceCurrency, targetCurrency)`.
-5. При `error === true` и наличии `currency` отправляет `invalidCurrency(currency)`. При ошибке без валюты отправляет `serviceUnavailable()`.
+5. При `rateData.error` и наличии `currency` отправляет `invalidCurrency(currency)`. При ошибке без валюты отправляет `serviceUnavailable()`.
 6. Для одинаковых валют отправляет `sameCurrencyResult` с исходной суммой, курсом 1 и датой из ответа сервиса.
 7. Для разных валют вычисляет `amount * rateData.rate` и отправляет `differentCurrencyResult` с результатом, курсом и датой.
 
@@ -207,6 +230,44 @@ Application импортирует презентеры из Presentation и о�
 | Неизвестная сервису валюта | `❌ Не знаю такую валюту (XXX).` + формат и пример |
 | Ошибка сервиса курсов | `⚠️ Сервис курсов валют временно недоступен. Попробуйте позже.` |
 
+### Погода
+
+`weatherUseCase.handle(chatId, text)`:
+
+1. Берёт весь текст после команды как название города, объединяя слова одиночными пробелами.
+2. Если город не указан, отправляет `cityRequired()` с форматом и примером команды, без обращения к сервису.
+3. Запрашивает текущую погоду через `weatherApiClient.getForecast(city)`.
+4. При `forecast.error` и наличии `city` отправляет `cityNotFound(city)`. При ошибке без города отправляет `serviceUnavailable()`.
+5. При успехе передаёт ответ сервиса в `weatherPresenter.weather(forecast)` и отправляет полученный текст.
+
+Презентер показывает город и страну, описание погоды, температуру и ощущаемую температуру в °C, ветер в км/ч и влажность. Дата и местное время выводятся отдельными строками из `location.localtime`. При `current.precip_mm > 0` добавляется количество осадков в мм с эмодзи снега или дождя по коду состояния.
+
+`weatherMessagePresenter` содержит эмодзи для 60 кодов WeatherAPI. Описание берётся из `current.condition.text`; для ясной ночи по `current.is_day` используется 🌙.
+
+Пример:
+
+```text
+📍 Краснодар, Россия
+
+🌙 Ясно
+
+🌡️ Температура: -8.4 °C
+🧣 Ощущается как: -13 °C
+💨 Ветер: 9 км/ч
+💧 Влажность: 89%
+
+📅 Дата: 2026-12-02
+🕒 Местное время: 23:35
+```
+
+Ошибки:
+
+| Ситуация | Ответ |
+| --- | --- |
+| Город не указан | `🤔 Не указан город.` + формат и пример |
+| Город не найден | `❌ Не нашёл город «Nowhereville».` + формат и пример |
+| Ошибка сервиса погоды | `Погодный сервис временно недоступен. Попробуйте позже.` |
+
 ## Adapters
 
 ### Frankfurter
@@ -223,6 +284,22 @@ Application импортирует презентеры из Presentation и о�
 
 Остальные ошибочные HTTP-ответы выбрасываются через `throw response`. Ошибки запроса и чтения JSON также попадают в `catch`: ошибка выводится в консоль, возвращается `{ error: true, reason: 'serviceUnavailable' }`.
 
+### WeatherAPI.com
+
+[weather-api-client.mjs](src/adapters/weather-api-client.mjs) выполняет `GET https://api.weatherapi.com/v1/current.json` с параметрами:
+
+- `key` — значение `process.env.WEATHER_API_KEY`;
+- `q` — название города из `getForecast(city)`;
+- `lang=ru` — русский язык описания погоды.
+
+При успехе возвращается JSON сервиса с объектами `location` и `current`. При HTTP 400 и `error.code === 1006` возвращается:
+
+```js
+{ error: true, reason: 'cityNotFound', city }
+```
+
+Остальные ошибочные HTTP-ответы, ошибки запроса и чтения JSON попадают в `catch`: ошибка выводится в консоль, возвращается `{ error: true, reason: 'serviceUnavailable' }`.
+
 ### Telegram-адаптер
 
 [telegram-adapter.mjs](src/adapters/telegram-adapter.mjs) формирует URL Telegram Bot API из `TELEGRAM_BOT_TOKEN`.
@@ -234,17 +311,17 @@ Application импортирует презентеры из Presentation и о�
 | `setWebhook(url)` | Регистрирует webhook с секретом из `TELEGRAM_WEBHOOK_SECRET` |
 | `sendMessage(chatId, text, keyboard)` | Отправляет текст с обычной клавиатурой или удаляет её при отсутствии `keyboard` |
 
-`getBotInfo()` вызывается один раз при запуске процесса до запуска сервера и регистрации webhook. Диспетчер использует сохранённый `username` для проверки адресата в группах без дополнительных запросов к Telegram.
-
-В адаптере сохранены методы отправки фото, inline-клавиатур, редактирования сообщений и подтверждения callback. Текущие use case их не вызывают.
+`getBotInfo()` вызывается один раз при запуске процесса до запуска сервера и регистрации webhook. Диспетчер использует сохранённый `username` (имя бота) для проверки адресата в группах.
 
 ## Документы и диаграммы
 
 - [Спецификация конвертации](docs/specs/01-currency-exchange.md), включая комментарий о согласованном поведении в группах.
-- [Диаграмма пользовательских сценариев](docs/use-cases/01-currency-exchange.puml).
+- [Диаграмма конвертации](docs/use-cases/01-currency-exchange.puml).
+- [Спецификация погоды](docs/specs/02-weather.md).
+- [Диаграмма погоды](docs/use-cases/02-weather.puml).
 - [Контекст C4](docs/c4-architecture/context.puml).
 - [Контейнеры C4](docs/c4-architecture/container.puml).
 - [Компоненты C4](docs/c4-architecture/component.puml).
 - [Окружение разработки C4](docs/c4-architecture/development.puml).
 
-C4-диаграммы описывают прежнюю версию с дополнительными командами и состоянием диалогов; текущая реализация описана в этом README.
+C4-диаграммы показывают текущие три use case и используемые интеграции с Telegram, Frankfurter и WeatherAPI.com.

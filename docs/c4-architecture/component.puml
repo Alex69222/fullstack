@@ -3,133 +3,76 @@
 
 title Компоненты бэкенда — Бот
 
-System_Ext(telegram, "Telegram", "Доставляет сообщения и callbacks; предоставляет Bot API")
-System_Ext(weatherApi, "Open-Meteo", "Предоставляет текущую погоду по координатам")
-System_Ext(geocodingApi, "Nominatim", "Определяет страну и город по координатам")
-System_Ext(currencyApi, "Frankfurter", "Предоставляет курс валютной пары")
-System_Ext(jokeApi, "JokeAPI", "Предоставляет категории и шутки")
-System_Ext(factsApi, "Useless Facts", "Предоставляет случайные факты")
-System_Ext(dogApi, "Dog CEO", "Возвращает URL случайной фотографии; хранит изображения")
+System_Ext(telegram, "Telegram", "Доставляет обновления и предоставляет Bot API")
+System_Ext(weatherApi, "WeatherAPI.com", "Текущая погода по названию города")
+System_Ext(currencyApi, "Frankfurter", "Курс валютной пары")
 
 Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
-  Component(startup, "Инициализация сервера", "index.mjs", "Подключает контроллер через app.route; задаёт общий notFound; запускает сервер; устанавливает webhook")
+  Component(startup, "Инициализация сервера", "index.mjs", "Получает botInfo; подключает контроллер через app.route; задаёт notFound; запускает сервер и регистрирует webhook")
 
   Boundary(presentationLayer, "Presentation", "слой") {
-    Component(controller, "Telegram Controller", "telegram-controller.mjs", "POST /webhook: проверяет секрет через timingSafeEqual; вызывает диспетчер без await и возвращает ok")
-    Component(dispatcher, "Use Case Dispatcher", "use-case-dispatcher.mjs", "Маршрутизирует команды, текстовые кнопки, активный сценарий и callbacks; иначе показывает команды")
-    Component(messages, "Общие сообщения", "utils/bot-messages-presenter.mjs", "Формирует список команд и обычную клавиатуру")
-    Component(startPresenter, "Презентер приветствия", "utils/start-presenter.mjs", "Формирует приветствие по имени пользователя")
-    Component(weatherPresenter, "Презентер погоды", "utils/weather-presenter.mjs", "Формирует прогноз, запрос геолокации, кнопку смены места и сообщение об ошибке")
-    Component(convertPresenter, "Презентер конвертации", "utils/convert-currency-presenter.mjs", "Формирует вопросы, клавиатуры валют, результат с двумя знаками и сообщение об ошибке")
-    Component(jokePresenter, "Презентер шуток", "utils/joke-presenter.mjs", "Формирует меню и категории по две в ряду; single или setup и delivery; сообщение об ошибке")
-    Component(factPresenter, "Презентер фактов", "utils/fact-presenter.mjs", "Формирует факт, inline-кнопку fact:next и сообщение об ошибке")
-    Component(dogPresenter, "Презентер фотографий", "utils/dog-presenter.mjs", "Формирует inline-кнопку dog:next и сообщение об ошибке")
-    Component(currencyPresenter, "Подписи валют", "utils/currency-presenter.mjs", "Сопоставляет коды и подписи с эмодзи; getCurrencyCode разбирает ответ кнопки")
-    Component(weatherMessages, "Описания погоды", "utils/weather-message-presenter.mjs", "Сопоставляет weather_code с описанием и эмодзи")
+    Component(controller, "Telegram Controller", "telegram-controller.mjs", "POST /webhook: проверяет секрет через timingSafeEqual; запускает диспетчер без await и возвращает ok")
+    Component(dispatcher, "Use Case Dispatcher", "use-case-dispatcher.mjs", "useCaseSelector связывает три команды с use case; проверяет адресата в группах; иначе отправляет справку")
+    Component(messages, "Общие сообщения", "utils/bot-messages-presenter.mjs", "Формирует справку по /convert и /weather")
+    Component(startPresenter, "Презентер приветствия", "utils/start-presenter.mjs", "Приветствие с именем или без имени, форматы и примеры команд")
+    Component(convertPresenter, "Презентер конвертации", "utils/convert-currency-presenter.mjs", "Ошибки ввода и сервиса, результат конвертации с курсом и датой; до четырёх дробных знаков суммы")
+    Component(weatherPresenter, "Презентер погоды", "utils/weather-presenter.mjs", "Город, страна, описание, температура, ветер, влажность и осадки; дата и время отдельно; ошибки запроса и сервиса")
+    Component(weatherMessages, "Эмодзи погоды", "utils/weather-message-presenter.mjs", "Сопоставляет 60 кодов WeatherAPI с эмодзи")
+    Component(commandHelp, "Справка команд", "utils/command-help.mjs", "commandHelp и formatCommandHelp: формат, описание и пример /convert и /weather")
   }
 
   Boundary(applicationLayer, "Application", "слой") {
-    Component(commandCatalog, "Команды", "commands.mjs", "Ключи start, weather, convert, joke, fact, dog; значения — русские подписи с эмодзи, используемые и как scenario")
-    Component(startUseCase, "Приветствие / startUseCase", "use-cases/start-use-case.mjs", "start очищает диалог; отправляет приветствие и клавиатуру всех команд")
-    Component(weatherUseCase, "Погода / requestWeatherUseCase", "use-cases/request-weather-use-case.mjs", "handle получает прогноз; requestLocation задаёт waitingForLocation; после прогноза или ошибки диалог очищается")
-    Component(convertUseCase, "Конвертация / convertCurrencyUseCase", "use-cases/convert-currency-use-case.mjs", "handle ведёт from, to, amount; проверяет валюты и сумму; считает результат; при завершении или ошибке очищает диалог")
-    Component(jokeUseCase, "Шутки / jokeUseCase", "use-cases/joke-use-case.mjs", "handle ведёт menu, categorySelection и category; getCategories, tellRandomJoke, tellJokeByCategory; handleApiError очищает диалог")
-    Component(factUseCase, "Факты / factUseCase", "use-cases/fact-use-case.mjs", "handle очищает прежний диалог; tellRandomFact отправляет или редактирует факт по messageId; при ошибке отправляет текст")
-    Component(dogUseCase, "Фото собак / showDogPictureUseCase", "use-cases/show-dog-picture-use-case.mjs", "handle очищает прежний диалог при первом запросе; отправляет или заменяет фото по messageId; при ошибке отправляет текст")
+    Component(commandCatalog, "Команды", "commands.mjs", "start: /start; convert: /convert; weather: /weather")
+    Component(startUseCase, "Приветствие / startUseCase", "use-cases/start-use-case.mjs", "handle(body) извлекает chatId и имя; отправляет приветствие")
+    Component(convertUseCase, "Конвертация / convertCurrencyUseCase", "use-cases/convert-currency-use-case.mjs", "handle(chatId, text) проверяет сумму и валюты; получает курс; считает и отправляет результат")
+    Component(weatherUseCase, "Погода / weatherUseCase", "use-cases/weather-use-case.mjs", "handle(chatId, text) выделяет название города; получает текущую погоду; отправляет результат или сообщение об ошибке")
   }
 
   Boundary(adaptersLayer, "Adapters", "слой") {
-    Component(telegramClient, "Telegram Adapter", "telegram-adapter.mjs", "setWebhook, sendMessage, sendPhoto, sendInlineMessage, editMessageText, editMessagePhoto, answerCallbackQuery; формирует HTTP и reply_markup")
-    Component(weatherClient, "Weather API Client", "weather-api-client.mjs", "getForecast: timezone=auto, ветер в м/с; возвращает прогноз или { error: true }")
-    Component(geoClient, "Reverse Geo API Client", "reverse-geo-api-client.mjs", "reverseGeolocation проверяет response.ok; getCountryAndCity возвращает country и city, при ошибке — пустые строки")
-    Component(currencyClient, "Frankfurter API Client", "frankfurter-api-client.mjs", "getRate: /v2/rate/{from}/{to}; возвращает курс или { error: true }")
-    Component(jokeClient, "Joke API Client", "joke-api-client.mjs", "getJoke с категорией и safe-mode; getCategories возвращает массив; проверяет response.ok и body.error; при ошибке — { error: true }")
-    Component(factsClient, "Useless Facts API Client", "useless-facts-api-client.mjs", "getRandomFact: /api/v2/facts/random; возвращает текст или { error: true }")
-    Component(dogClient, "Dog API Client", "dog-api-client.mjs", "getRandomImage: /api/breeds/image/random; возвращает URL из message или { error: true }")
-    Component(locationStorage, "User Location Repository", "database/user-location-repository.mjs", "Map по chatId; getLocation и setLocation; latitude, longitude и название location")
-    Component(scenarioStorage, "User Scenario Repository", "database/user-scenario-repository.mjs", "Map по chatId; getScenario и setScenario; scenario, step, data; undefined означает отсутствие диалога")
+    Component(telegramClient, "Telegram Adapter", "telegram-adapter.mjs", "getBotInfo сохраняет botInfo; setWebhook регистрирует webhook; sendMessage отправляет текст и удаляет прежнюю клавиатуру")
+    Component(weatherClient, "Weather API Client", "weather-api-client.mjs", "getForecast(city): key из WEATHER_API_KEY, q и lang=ru; результат либо error с reason: cityNotFound или serviceUnavailable")
+    Component(currencyClient, "Frankfurter API Client", "frankfurter-api-client.mjs", "getRate(from, to): курс либо error с reason: invalidCurrency или serviceUnavailable")
   }
 }
 
-Rel(startup, telegramClient, "Регистрирует /telegram/webhook относительно APP_URL")
-Rel(startup, controller, "Подключает к /telegram через app.route")
-Rel(controller, dispatcher, "Передаёт Update без await")
-Rel(dispatcher, telegramClient, "Подтверждает callbacks; отправляет меню команд")
-Rel(dispatcher, startUseCase, "Вызывает start")
-Rel(dispatcher, weatherUseCase, "Вызывает handle или requestLocation")
-Rel(dispatcher, convertUseCase, "Передаёт код валюты либо текст в handle")
-Rel(dispatcher, jokeUseCase, "Вызывает handle или метод текстовой кнопки")
-Rel(dispatcher, factUseCase, "Запускает handle или fact:next через tellRandomFact")
-Rel(dispatcher, dogUseCase, "Вызывает handle по команде или dog:next")
-Rel(dispatcher, commandCatalog, "Регистрирует русские команды и /латинские_ключи")
-Rel(dispatcher, scenarioStorage, "Читает активный сценарий")
-Rel(dispatcher, currencyPresenter, "Разбирает подпись валюты через getCurrencyCode")
-Rel(dispatcher, messages, "Формирует меню для неизвестного текста вне диалога")
-Rel(dispatcher, weatherPresenter, "Получает текст кнопки смены места")
-Rel(dispatcher, jokePresenter, "Получает тексты кнопок шуток")
-Rel(dispatcher, factPresenter, "Получает callback_data fact:next")
-Rel(dispatcher, dogPresenter, "Получает callback_data dog:next")
-Rel(weatherPresenter, weatherMessages, "Получает описание и эмодзи по weather_code")
-Rel(convertPresenter, currencyPresenter, "Формирует подписи валют")
-Rel(startUseCase, telegramClient, "Отправляет сообщения и клавиатуры")
-Rel(startUseCase, scenarioStorage, "Очищает активный диалог")
+Rel(startup, telegramClient, "Получает botInfo и регистрирует webhook")
+Rel(startup, controller, "Подключает через app.route('/telegram', telegramController)")
+Rel(controller, dispatcher, "Передаёт Update без await; перехватывает отклонение Promise")
+Rel(dispatcher, commandCatalog, "Использует команды для useCaseSelector и справки")
+Rel(dispatcher, telegramClient, "Читает botInfo.username и отправляет справку")
+Rel(dispatcher, messages, "Формирует ответ по умолчанию")
+Rel(dispatcher, startUseCase, "Передаёт body в handle")
+Rel(dispatcher, convertUseCase, "Передаёт chatId и text в handle")
+Rel(dispatcher, weatherUseCase, "Передаёт chatId и text в handle")
+
+Rel(startUseCase, commandCatalog, "Передаёт список команд в презентер")
 Rel(startUseCase, startPresenter, "Формирует приветствие")
-Rel(startUseCase, messages, "Формирует клавиатуру всех команд")
-Rel(startUseCase, commandCatalog, "Использует commands")
-Rel(weatherUseCase, locationStorage, "Читает сохранённое место или сохраняет новое")
-Rel(weatherUseCase, scenarioStorage, "Читает, обновляет и очищает состояние диалога")
-Rel(weatherUseCase, telegramClient, "Отправляет сообщения и клавиатуры")
-Rel(weatherUseCase, weatherClient, "Получает прогноз через getForecast")
-Rel(weatherUseCase, geoClient, "Получает страну и город через getCountryAndCity")
-Rel(weatherUseCase, weatherPresenter, "Формирует тексты и клавиатуры")
-Rel(weatherUseCase, commandCatalog, "Использует commands")
-Rel(convertUseCase, telegramClient, "Отправляет сообщения и клавиатуры")
-Rel(convertUseCase, scenarioStorage, "Читает, обновляет и очищает состояние диалога")
+Rel(startUseCase, telegramClient, "Отправляет текст")
 Rel(convertUseCase, currencyClient, "Получает курс через getRate")
-Rel(convertUseCase, convertPresenter, "Формирует тексты и клавиатуры")
-Rel(convertUseCase, commandCatalog, "Использует commands")
-Rel(jokeUseCase, jokeClient, "Получает категории или шутку")
-Rel(jokeUseCase, telegramClient, "Отправляет сообщения и клавиатуры")
-Rel(jokeUseCase, scenarioStorage, "Читает, обновляет и очищает состояние диалога")
-Rel(jokeUseCase, jokePresenter, "Формирует тексты и клавиатуры")
-Rel(jokeUseCase, commandCatalog, "Использует commands")
-Rel(factUseCase, factsClient, "Получает текст случайного факта")
-Rel(factUseCase, telegramClient, "Отправляет или редактирует факт; ошибку отправляет отдельно")
-Rel(factUseCase, scenarioStorage, "Очищает диалог только при запуске команды")
-Rel(factUseCase, factPresenter, "Формирует тексты и клавиатуры")
-Rel(dogUseCase, dogClient, "Получает URL случайного изображения")
-Rel(dogUseCase, telegramClient, "Отправляет или заменяет фото; ошибку отправляет отдельно")
-Rel(dogUseCase, scenarioStorage, "Очищает диалог только при первом запросе фото")
-Rel(dogUseCase, dogPresenter, "Формирует тексты и клавиатуры")
-Rel(telegram, controller, "POST /telegram/webhook: message или callback_query", "HTTPS / JSON")
-Rel(telegramClient, telegram, "Bot API; editMessagePhoto вызывает editMessageMedia", "HTTPS / JSON")
-Rel(weatherClient, weatherApi, "Выполняет запрос к API", "HTTPS / JSON")
-Rel(geoClient, geocodingApi, "Выполняет запрос к API", "HTTPS / JSON")
-Rel(currencyClient, currencyApi, "Выполняет запрос к API", "HTTPS / JSON")
-Rel(jokeClient, jokeApi, "Выполняет запрос к API", "HTTPS / JSON")
-Rel(factsClient, factsApi, "Выполняет запрос к API", "HTTPS / JSON")
-Rel(dogClient, dogApi, "Выполняет запрос к API", "HTTPS / JSON")
-Rel(telegram, dogApi, "Загружает фото по URL из sendPhoto или editMessageMedia", "HTTPS / изображение")
+Rel(convertUseCase, convertPresenter, "Формирует результат или ошибку")
+Rel(convertUseCase, telegramClient, "Отправляет текст")
+Rel(weatherUseCase, weatherClient, "Получает погоду через getForecast")
+Rel(weatherUseCase, weatherPresenter, "Формирует результат или ошибку")
+Rel(weatherUseCase, telegramClient, "Отправляет текст")
 
-note right of dispatcher
-  useCaseHandlers: значение commands.* -> обработчик.
-  messageHandlers: русская подпись и /латинский_ключ ->
-  тот же обработчик с initialCall = true, плюс текстовые кнопки.
-  Кнопки шуток требуют активного commands.joke.
+Rel(startPresenter, commandHelp, "Формирует справку")
+Rel(messages, commandHelp, "Формирует справку")
+Rel(convertPresenter, commandHelp, "Получает формат и пример")
+Rel(convertPresenter, commandCatalog, "Использует commands.convert")
+Rel(weatherPresenter, commandHelp, "Получает формат и пример")
+Rel(weatherPresenter, commandCatalog, "Использует commands.weather")
+Rel(weatherPresenter, weatherMessages, "Выбирает эмодзи по condition.code; ясную ночь учитывает через is_day")
+Rel(commandHelp, commandCatalog, "Использует команды как ключи и в примерах")
 
-  callbackHandlers: fact:next и dog:next -> обработчик.
-  Callback подтверждается; неизвестный callback игнорируется.
-  messageId определяет сообщение для замены текста или фото.
-
-  Для обычного текста: команда или кнопка -> активный
-  сценарий с initialCall = false -> меню команд.
-  Шаги и валидация остаются внутри use case.
-end note
+Rel(telegram, controller, "POST /telegram/webhook", "HTTPS / JSON")
+Rel(telegramClient, telegram, "getMe, setWebhook и sendMessage", "HTTPS / Bot API")
+Rel(weatherClient, weatherApi, "GET /v1/current.json", "HTTPS / JSON")
+Rel(currencyClient, currencyApi, "GET /v2/rate/{from}/{to}", "HTTPS / JSON")
 
 note bottom of applicationLayer
   Показаны фактические зависимости текущего кода:
   Application импортирует презентеры из Presentation.
-  Диспетчер напрямую использует Telegram Adapter и репозиторий сценариев.
+  Диспетчер использует Telegram Adapter напрямую.
 end note
 
 SHOW_LEGEND()

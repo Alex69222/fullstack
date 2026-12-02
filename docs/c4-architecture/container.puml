@@ -3,48 +3,35 @@
 
 title Контейнеры — Бот
 
-Person(user, "Пользователь", "Запрашивает погоду, конвертацию валют, шутки, факты и фотографии собак")
-System_Ext(telegram, "Telegram", "Доставляет сообщения и callbacks; предоставляет Bot API")
-System_Ext(weatherApi, "Open-Meteo", "Предоставляет текущую погоду по координатам")
-System_Ext(geocodingApi, "Nominatim", "Определяет страну и город по координатам")
+Person(user, "Пользователь", "Конвертирует валюты и запрашивает погоду в городе")
+System_Ext(telegram, "Telegram", "Доставляет обновления и предоставляет Bot API")
+System_Ext(weatherApi, "WeatherAPI.com", "Предоставляет текущую погоду по названию города")
 System_Ext(currencyApi, "Frankfurter", "Предоставляет курс валютной пары")
-System_Ext(jokeApi, "JokeAPI", "Предоставляет категории и шутки")
-System_Ext(factsApi, "Useless Facts", "Предоставляет случайные факты")
-System_Ext(dogApi, "Dog CEO", "Возвращает URL случайной фотографии; хранит изображения")
 
 System_Boundary(bot, "Бот") {
-  Container(backend, "Бэкенд", "Node.js / Hono / JavaScript ES-модули", "Обрабатывает webhook; запускает шесть use case; ведёт диалоги; обрабатывает обычные кнопки и inline-кнопки фактов и фотографий")
+  Container(backend, "Бэкенд", "Node.js / Hono / JavaScript ES-модули", "Принимает webhook; выполняет startUseCase, convertCurrencyUseCase и weatherUseCase; отправляет текстовые ответы")
 }
 
-Rel(user, telegram, "Отправляет команды, ответы и геолокацию; нажимает обычные и inline-кнопки")
-Rel(telegram, backend, "Доставляет message и callback_query: POST /telegram/webhook", "HTTPS / JSON")
-Rel(backend, telegram, "Устанавливает webhook; отправляет тексты, фото и клавиатуры; подтверждает callbacks и редактирует сообщения", "HTTPS / Bot API")
-Rel(backend, weatherApi, "Получает текущую погоду по координатам", "HTTPS / JSON")
-Rel(backend, geocodingApi, "Получает страну и город нового места", "HTTPS / JSON")
-Rel(backend, currencyApi, "Получает курс для расчёта конвертации", "HTTPS / JSON")
-Rel(backend, jokeApi, "Получает категории и шутки в safe-mode", "HTTPS / JSON")
-Rel(backend, factsApi, "Получает случайный факт", "HTTPS / JSON")
-Rel(backend, dogApi, "Получает URL случайной фотографии", "HTTPS / JSON")
-Rel(telegram, dogApi, "Загружает фотографию по URL", "HTTPS / изображение")
+Rel(user, telegram, "Отправляет /start, /convert и /weather с параметрами")
+Rel(telegram, backend, "Доставляет обновления: POST /telegram/webhook", "HTTPS / JSON")
+Rel(backend, telegram, "getMe, setWebhook и sendMessage", "HTTPS / Bot API")
+Rel(backend, weatherApi, "GET /v1/current.json: key, q и lang=ru", "HTTPS / JSON")
+Rel(backend, currencyApi, "GET /v2/rate/{from}/{to}", "HTTPS / JSON")
 
 note right of backend
-  Два Map внутри процесса, ключ — chatId:
-  locationRepository — координаты и название места.
-  userScenarioRepository — scenario, step и data.
-  Перезапуск процесса теряет оба хранилища.
+  Три слоя: Presentation, Application и Adapters.
 
-  Погода, конвертация и шутки используют состояние диалога.
-  Погода и конвертация очищают его после результата или ошибки.
-  Шутки сохраняют выбранную категорию; при ошибке очищают диалог.
-  Приветствие и первый запрос факта или фото очищают прежний диалог.
-  Callbacks fact:next и dog:next не требуют активного сценария.
+  telegramAdapter.botInfo содержит результат getMe
+  в памяти процесса. username (имя бота) используется для проверки
+  обращений к боту в группах и супергруппах.
 
-  Клиенты погоды, валют, шуток, фактов и фото возвращают
-  { error: true } при HTTP-, сетевых ошибках и ошибках JSON.
-  Use case отправляет сообщение о недоступности сервиса.
-  Nominatim при ошибке возвращает пустые country и city:
-  прогноз можно получить без названия места.
-  Telegram Adapter не использует этот контракт ошибок.
+  Обновления без нового message игнорируются.
+  В личном чате неизвестный ввод получает справку.
+  В группах обрабатываются только обращения
+  с собственным @username (имя бота) в первом слове.
+
+  Адаптеры погоды и валют возвращают error и reason
+  при ошибках; use case выбирают текст ответа.
 end note
 
 SHOW_LEGEND()
