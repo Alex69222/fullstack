@@ -2,6 +2,7 @@ import { telegramAdapter } from '../adapters/telegram-adapter.mjs';
 import { commands } from '../application/commands.mjs';
 import { convertCurrencyUseCase } from '../application/use-cases/convert-currency-use-case.mjs';
 import { startUseCase } from '../application/use-cases/start-use-case.mjs';
+import { weatherUseCase } from '../application/use-cases/weather-use-case.mjs';
 import { botMessagesPresenter } from './utils/bot-messages-presenter.mjs';
 
 const useCaseSelector = new Map([
@@ -9,6 +10,10 @@ const useCaseSelector = new Map([
   [
     commands.convert,
     (body) => convertCurrencyUseCase.handle(body?.message?.chat?.id, body?.message?.text),
+  ],
+  [
+    commands.weather,
+    (body) => weatherUseCase.handle(body?.message?.chat?.id, body?.message?.text),
   ],
 ]);
 

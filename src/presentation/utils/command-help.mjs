@@ -6,6 +6,11 @@ export const commandHelp = new Map([
     description: 'конвертация валют',
     example: `${commands.convert} 100 USD EUR`,
   }],
+  [commands.weather, {
+    format: `${commands.weather} <город>`,
+    description: 'погода сейчас',
+    example: `${commands.weather} Минск`,
+  }],
 ]);
 
 export const formatCommandHelp = (commands) => commands
