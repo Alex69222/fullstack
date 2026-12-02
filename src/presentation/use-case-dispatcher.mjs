@@ -13,9 +13,23 @@ const useCaseSelector = new Map([
 ]);
 
 export const useCaseDispatcher = async (body) => {
+  if (!body?.message) {
+    return;
+  }
+
   const chatId = body?.message?.chat?.id;
   const text = body?.message?.text;
-  const command = text?.trim().split(/\s+/)[0];
+  const chatType = body?.message?.chat?.type;
+  const isGroup = chatType === 'group' || chatType === 'supergroup';
+  const [command, targetBotUsername] = text?.trim().split(/\s+/)[0].toLowerCase().split('@') ?? [];
+
+  if (
+    isGroup &&
+    (!targetBotUsername || targetBotUsername !== telegramAdapter.botInfo?.username?.toLowerCase())
+  ) {
+    return;
+  }
+
   const handler = useCaseSelector.get(command);
 
   if (handler) {

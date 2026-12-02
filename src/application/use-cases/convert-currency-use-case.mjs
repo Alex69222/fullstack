@@ -4,14 +4,19 @@ import { convertCurrencyPresenter } from '../../presentation/utils/convert-curre
 
 export const convertCurrencyUseCase = {
   async handle(chatId, text) {
-    const [, amountText, sourceCurrency, targetCurrency] = text.trim().split(/\s+/);
-    const amount = Number(amountText);
+    const [, amountText, sourceCurrencyText, targetCurrencyText] = text.trim().split(/\s+/);
+    const amount = Number(amountText?.replace(',', '.'));
+    const sourceCurrency = sourceCurrencyText?.toUpperCase();
+    const targetCurrency = targetCurrencyText?.toUpperCase();
+    const currencyPattern = /^[a-z]+$/i;
 
     if (
       !Number.isFinite(amount) ||
       amount <= 0 ||
       typeof sourceCurrency !== 'string' ||
-      typeof targetCurrency !== 'string'
+      typeof targetCurrency !== 'string' ||
+      !currencyPattern.test(sourceCurrency) ||
+      !currencyPattern.test(targetCurrency)
     ) {
       await telegramAdapter.sendMessage(chatId, convertCurrencyPresenter.invalidRequest());
       return;

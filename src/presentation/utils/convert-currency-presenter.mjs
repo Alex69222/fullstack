@@ -17,7 +17,8 @@ export const convertCurrencyPresenter = {
   },
 
   sameCurrencyResult(amount, currency, date) {
-    return `💱 ${amount} ${currency} = ${amount} ${currency}\nКурс на ${date}: 1 ${currency} = 1 ${currency}`;
+    const formattedAmount = amount.toLocaleString('en-US', { maximumFractionDigits: 4 });
+    return `💱 ${formattedAmount} ${currency} = ${formattedAmount} ${currency}\nКурс на ${date}: 1 ${currency} = 1 ${currency}`;
   },
 
   differentCurrencyResult(amount, sourceCurrency, targetCurrency, result, rate, date) {

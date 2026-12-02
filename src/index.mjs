@@ -9,6 +9,8 @@ const app = new Hono();
 app.route('/telegram', telegramController);
 app.notFound((context) => context.json({ message: 'There is nothing here. Really...' }, 404));
 
+await telegramAdapter.getBotInfo();
+
 serve({ fetch: app.fetch, port }, async () => {
   console.log(`Сервер работает на порту ${port}`);
 

@@ -15,7 +15,9 @@ telegramController.post('/webhook', async (context) => {
   // console.log(JSON.stringify(body, null, 2));
   // console.log();
 
-  useCaseDispatcher(body);
+  useCaseDispatcher(body).catch((error) => {
+    console.log(error);
+  });
 
   return context.json({ ok: true }, 200);
 });
