@@ -1,5 +1,8 @@
+import { formatCommandHelp } from './command-help.mjs';
+
 export const startPresenter = {
-  start(userFirstName) {
-    return `Привет, ${userFirstName}!\nСейчас порешаем все твои вопросики! 💪`;
+  start(userFirstName, commands) {
+    const greeting = userFirstName ? `👋 Привет, ${userFirstName}!` : '👋 Привет!';
+    return `${greeting} Вот что я умею:\n\n${formatCommandHelp(commands)}`;
   },
 };

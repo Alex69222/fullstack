@@ -4,16 +4,27 @@ export const frankfurterApiClient = {
   async getRate(fromCurrency, toCurrency) {
     try {
       const response = await fetch(`${this.baseUrl}/${fromCurrency}/${toCurrency}`);
+      const body = await response.json();
 
-      if (!response.ok) {
-        throw new Error(`Ошибка HTTP: ${response.status}`);
+      if (
+        response.status === 422 &&
+        body.message?.startsWith('invalid currency: ')
+      ) {
+        return {
+          error: true,
+          reason: 'invalidCurrency',
+          currency: body.message.slice('invalid currency: '.length),
+        };
       }
 
-      const body = await response.json();
-      console.log(JSON.stringify(body, null, 2));
+      if (!response.ok) {
+        throw response;
+      }
+
       return body;
-    } catch {
-      return { error: true };
+    } catch (error) {
+      console.log(error);
+      return { error: true, reason: 'serviceUnavailable' };
     }
   },
 };

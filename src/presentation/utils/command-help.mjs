@@ -7,3 +7,9 @@ export const commandHelp = new Map([
     example: `${commands.convert} 100 USD EUR`,
   }],
 ]);
+
+export const formatCommandHelp = (commands) => commands
+  .map((command) => commandHelp.get(command))
+  .filter(Boolean)
+  .map(({ format, description, example }) => `${format} — ${description}.\nНапример: ${example}`)
+  .join('\n\n');
