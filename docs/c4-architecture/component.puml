@@ -1,6 +1,8 @@
 @startuml component
 !include <C4/C4_Component>
 
+LAYOUT_TOP_DOWN()
+
 title Компоненты бэкенда — Бот
 
 System_Ext(telegram, "Telegram", "Доставляет обновления и предоставляет Bot API")
@@ -11,14 +13,19 @@ Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
   Component(startup, "Инициализация сервера", "index.mjs", "Получает botInfo; подключает контроллер через app.route; задаёт notFound; запускает сервер и регистрирует webhook")
 
   Boundary(presentationLayer, "Presentation", "слой") {
-    Component(controller, "Telegram Controller", "telegram-controller.mjs", "POST /webhook: проверяет секрет через timingSafeEqual; запускает диспетчер без await и возвращает ok")
-    Component(dispatcher, "Use Case Dispatcher", "use-case-dispatcher.mjs", "useCaseSelector связывает три команды с use case; проверяет адресата в группах; иначе отправляет справку")
-    Component(messages, "Общие сообщения", "utils/bot-messages-presenter.mjs", "Формирует справку по /convert и /weather")
-    Component(startPresenter, "Презентер приветствия", "utils/start-presenter.mjs", "Приветствие с именем или без имени, форматы и примеры команд")
-    Component(convertPresenter, "Презентер конвертации", "utils/convert-currency-presenter.mjs", "Ошибки ввода и сервиса, результат конвертации с курсом и датой; до четырёх дробных знаков суммы")
-    Component(weatherPresenter, "Презентер погоды", "utils/weather-presenter.mjs", "Город, страна, описание, температура, ветер, влажность и осадки; дата и время отдельно; ошибки запроса и сервиса")
-    Component(weatherMessages, "Эмодзи погоды", "utils/weather-message-presenter.mjs", "Сопоставляет 60 кодов WeatherAPI с эмодзи")
-    Component(commandHelp, "Справка команд", "utils/command-help.mjs", "commandHelp и formatCommandHelp: формат, описание и пример /convert и /weather")
+    together {
+      Component(controller, "Telegram Controller", "telegram-controller.mjs", "POST /webhook: проверяет секрет через timingSafeEqual; запускает диспетчер без await и возвращает ok")
+      Component(dispatcher, "Use Case Dispatcher", "use-case-dispatcher.mjs", "useCaseSelector связывает три команды с use case; проверяет адресата в группах; иначе отправляет справку")
+    }
+
+    Boundary(presentationUtils, "Формирование сообщений (utils)") {
+      Component(messages, "Общие сообщения", "utils/bot-messages-presenter.mjs", "Формирует справку по /convert и /weather")
+      Component(startPresenter, "Презентер приветствия", "utils/start-presenter.mjs", "Приветствие с именем или без имени, форматы и примеры команд")
+      Component(convertPresenter, "Презентер конвертации", "utils/convert-currency-presenter.mjs", "Ошибки ввода и сервиса, результат конвертации с курсом и датой; до четырёх дробных знаков суммы")
+      Component(weatherPresenter, "Презентер погоды", "utils/weather-presenter.mjs", "Город, страна, описание, температура, ветер, влажность и осадки; дата и время отдельно; ошибки запроса и сервиса")
+      Component(weatherMessages, "Эмодзи погоды", "utils/weather-message-presenter.mjs", "Сопоставляет 60 кодов WeatherAPI с эмодзи")
+      Component(commandHelp, "Справка команд", "utils/command-help.mjs", "commandHelp и formatCommandHelp: формат, описание и пример /convert и /weather")
+    }
   }
 
   Boundary(applicationLayer, "Application", "слой") {
@@ -35,39 +42,68 @@ Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
   }
 }
 
-Rel(startup, telegramClient, "Получает botInfo и регистрирует webhook")
-Rel(startup, controller, "Подключает через app.route('/telegram', telegramController)")
-Rel(controller, dispatcher, "Передаёт Update без await; перехватывает отклонение Promise")
-Rel(dispatcher, commandCatalog, "Использует команды для useCaseSelector и справки")
-Rel(dispatcher, telegramClient, "Читает botInfo.username и отправляет справку")
-Rel(dispatcher, messages, "Формирует ответ по умолчанию")
-Rel(dispatcher, startUseCase, "Передаёт body в handle")
-Rel(dispatcher, convertUseCase, "Передаёт chatId и text в handle")
-Rel(dispatcher, weatherUseCase, "Передаёт chatId и text в handle")
+' Горизонтальные ряды компонентов внутри слоёв.
+Lay_R(controller, dispatcher)
+Lay_R(startPresenter, commandHelp)
+Lay_R(commandHelp, messages)
+Lay_R(messages, convertPresenter)
+Lay_R(convertPresenter, weatherPresenter)
+Lay_R(weatherPresenter, weatherMessages)
+Lay_R(commandCatalog, startUseCase)
+Lay_R(startUseCase, convertUseCase)
+Lay_R(convertUseCase, weatherUseCase)
+Lay_R(telegramClient, weatherClient)
+Lay_R(weatherClient, currencyClient)
+Lay_R(telegram, weatherApi)
+Lay_R(weatherApi, currencyApi)
 
-Rel(startUseCase, commandCatalog, "Передаёт список команд в презентер")
-Rel(startUseCase, startPresenter, "Формирует приветствие")
-Rel(startUseCase, telegramClient, "Отправляет текст")
-Rel(convertUseCase, currencyClient, "Получает курс через getRate")
-Rel(convertUseCase, convertPresenter, "Формирует результат или ошибку")
-Rel(convertUseCase, telegramClient, "Отправляет текст")
-Rel(weatherUseCase, weatherClient, "Получает погоду через getForecast")
-Rel(weatherUseCase, weatherPresenter, "Формирует результат или ошибку")
-Rel(weatherUseCase, telegramClient, "Отправляет текст")
+' Вертикальный порядок рядов от точки входа до внешних сервисов.
+Lay_D(startup, controller)
+Lay_D(startup, dispatcher)
+Lay_D(controller, messages)
+Lay_D(dispatcher, messages)
+!foreach $messageComponent in ["messages", "startPresenter", "commandHelp", "convertPresenter", "weatherPresenter", "weatherMessages"]
+  !foreach $useCaseComponent in ["commandCatalog", "startUseCase", "convertUseCase", "weatherUseCase"]
+    Lay_D($messageComponent, $useCaseComponent)
+  !endfor
+!endfor
+Lay_D(startUseCase, weatherClient)
+Lay_D(weatherClient, weatherApi)
 
-Rel(startPresenter, commandHelp, "Формирует справку")
-Rel(messages, commandHelp, "Формирует справку")
-Rel(convertPresenter, commandHelp, "Получает формат и пример")
-Rel(convertPresenter, commandCatalog, "Использует commands.convert")
-Rel(weatherPresenter, commandHelp, "Получает формат и пример")
-Rel(weatherPresenter, commandCatalog, "Использует commands.weather")
-Rel(weatherPresenter, weatherMessages, "Выбирает эмодзи по condition.code; ясную ночь учитывает через is_day")
-Rel(commandHelp, commandCatalog, "Использует команды как ключи и в примерах")
+' norank сохраняет связи, не позволяя им менять порядок рядов.
+Rel_(startup, telegramClient, "Получает botInfo и регистрирует webhook", "-[norank]->>")
+Rel_D(startup, controller, "Подключает через app.route('/telegram', telegramController)")
+Rel_(controller, dispatcher, "Передаёт Update без await; перехватывает отклонение Promise", "-[norank]->>")
+Rel_(dispatcher, commandCatalog, "Использует команды для useCaseSelector и справки", "-[norank]->>")
+Rel_(dispatcher, telegramClient, "Читает botInfo.username и отправляет справку", "-[norank]->>")
+Rel_(dispatcher, messages, "Формирует ответ по умолчанию", "-[norank]->>")
+Rel_(dispatcher, startUseCase, "Передаёт body в handle", "-[norank]->>")
+Rel_(dispatcher, convertUseCase, "Передаёт chatId и text в handle", "-[norank]->>")
+Rel_(dispatcher, weatherUseCase, "Передаёт chatId и text в handle", "-[norank]->>")
 
-Rel(telegram, controller, "POST /telegram/webhook", "HTTPS / JSON")
-Rel(telegramClient, telegram, "getMe, setWebhook и sendMessage", "HTTPS / Bot API")
-Rel(weatherClient, weatherApi, "GET /v1/current.json", "HTTPS / JSON")
-Rel(currencyClient, currencyApi, "GET /v2/rate/{from}/{to}", "HTTPS / JSON")
+Rel_(startUseCase, commandCatalog, "Передаёт список команд в презентер", "-[norank]->>")
+Rel_(startUseCase, startPresenter, "Формирует приветствие", "-[norank]->>")
+Rel_(startUseCase, telegramClient, "Отправляет текст", "-[norank]->>")
+Rel_(convertUseCase, currencyClient, "Получает курс через getRate", "-[norank]->>")
+Rel_(convertUseCase, convertPresenter, "Формирует результат или ошибку", "-[norank]->>")
+Rel_(convertUseCase, telegramClient, "Отправляет текст", "-[norank]->>")
+Rel_(weatherUseCase, weatherClient, "Получает погоду через getForecast", "-[norank]->>")
+Rel_(weatherUseCase, weatherPresenter, "Формирует результат или ошибку", "-[norank]->>")
+Rel_(weatherUseCase, telegramClient, "Отправляет текст", "-[norank]->>")
+
+Rel_(startPresenter, commandHelp, "Формирует справку", "-[norank]->>")
+Rel_(messages, commandHelp, "Формирует справку", "-[norank]->>")
+Rel_(convertPresenter, commandHelp, "Получает формат и пример", "-[norank]->>")
+Rel_(convertPresenter, commandCatalog, "Использует commands.convert", "-[norank]->>")
+Rel_(weatherPresenter, commandHelp, "Получает формат и пример", "-[norank]->>")
+Rel_(weatherPresenter, commandCatalog, "Использует commands.weather", "-[norank]->>")
+Rel_(weatherPresenter, weatherMessages, "Выбирает эмодзи по condition.code; ясную ночь учитывает через is_day", "-[norank]->>")
+Rel_(commandHelp, commandCatalog, "Использует команды как ключи и в примерах", "-[norank]->>")
+
+Rel_(telegram, controller, "POST /telegram/webhook", "HTTPS / JSON", "-[norank]->>")
+Rel_(telegramClient, telegram, "getMe, setWebhook и sendMessage", "HTTPS / Bot API", "-[norank]->>")
+Rel_(weatherClient, weatherApi, "GET /v1/current.json", "HTTPS / JSON", "-[norank]->>")
+Rel_(currencyClient, currencyApi, "GET /v2/rate/{from}/{to}", "HTTPS / JSON", "-[norank]->>")
 
 note bottom of applicationLayer
   Показаны фактические зависимости текущего кода:
