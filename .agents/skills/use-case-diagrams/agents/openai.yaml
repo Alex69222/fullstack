@@ -1,0 +1,3 @@
+interface:
+  display_name: "Use Case Diagrams"
+  short_description: "Создание диаграмм use case по спецификации"

@@ -90,7 +90,7 @@ server/
   .env.example
   README.md
   AGENTS.md
-  USE_CASE_DIAGRAM_RULES.md
+  .agents/skills/use-case-diagrams/SKILL.md
   package.json
   docs/
     specs/

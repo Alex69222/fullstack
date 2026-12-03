@@ -26,4 +26,4 @@
 
 ## Диаграммы пользовательских сценариев
 
-Перед созданием или изменением диаграмм use case прочитай и соблюдай [USE_CASE_DIAGRAM_RULES.md](USE_CASE_DIAGRAM_RULES.md). Сами диаграммы находятся в `docs/use-cases`, спецификации — в `docs/specs`.
+Перед созданием или изменением диаграмм use case используй скилл [use-case-diagrams](.agents/skills/use-case-diagrams/SKILL.md). Сами диаграммы находятся в `docs/use-cases`, спецификации — в `docs/specs`.

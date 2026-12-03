@@ -1,0 +1,3 @@
+interface:
+  display_name: "System Design Review"
+  short_description: "Спецификация, use case и ревью C4 до написания кода"
