@@ -6,14 +6,33 @@ import { weatherUseCase } from '../application/use-cases/weather-use-case.mjs';
 import { botMessagesPresenter } from './utils/bot-messages-presenter.mjs';
 
 const useCaseSelector = new Map([
-  [commands.start, (body) => startUseCase.handle(body)],
+  [commands.start, (body) => startUseCase.execute(body)],
   [
     commands.convert,
-    (body) => convertCurrencyUseCase.handle(body?.message?.chat?.id, body?.message?.text),
+    (body) => {
+      const [, amountText, sourceCurrencyText, targetCurrencyText] = body.message.text
+        .trim()
+        .split(/\s+/);
+      const params = {
+        chatId: body.message.chat?.id,
+        amountText,
+        sourceCurrencyText,
+        targetCurrencyText,
+      };
+
+      return convertCurrencyUseCase.execute(params);
+    },
   ],
   [
     commands.weather,
-    (body) => weatherUseCase.handle(body?.message?.chat?.id, body?.message?.text),
+    (body) => {
+      const params = {
+        chatId: body.message.chat?.id,
+        city: body.message.text.trim().split(/\s+/).slice(1).join(' '),
+      };
+
+      return weatherUseCase.execute(params);
+    },
   ],
 ]);
 

@@ -15,7 +15,7 @@ Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
   Boundary(presentationLayer, "Presentation", "слой") {
     together {
       Component(controller, "Telegram Controller", "telegram-controller.mjs", "POST /webhook: проверяет секрет через timingSafeEqual; запускает диспетчер без await и возвращает ok")
-      Component(dispatcher, "Use Case Dispatcher", "use-case-dispatcher.mjs", "useCaseSelector связывает три команды с use case; проверяет адресата в группах; иначе отправляет справку")
+      Component(dispatcher, "Use Case Dispatcher", "use-case-dispatcher.mjs", "useCaseSelector связывает три команды с execute; выделяет параметры /convert и /weather; проверяет адресата в группах; иначе отправляет справку")
     }
 
     Boundary(presentationUtils, "Формирование сообщений (utils)") {
@@ -30,9 +30,9 @@ Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
 
   Boundary(applicationLayer, "Application", "слой") {
     Component(commandCatalog, "Команды", "commands.mjs", "start: /start; convert: /convert; weather: /weather")
-    Component(startUseCase, "Приветствие / startUseCase", "use-cases/start-use-case.mjs", "handle(body) извлекает chatId и имя; отправляет приветствие")
-    Component(convertUseCase, "Конвертация / convertCurrencyUseCase", "use-cases/convert-currency-use-case.mjs", "handle(chatId, text) проверяет сумму и валюты; получает курс; считает и отправляет результат")
-    Component(weatherUseCase, "Погода / weatherUseCase", "use-cases/weather-use-case.mjs", "handle(chatId, text) выделяет название города; получает текущую погоду; отправляет результат или сообщение об ошибке")
+    Component(startUseCase, "Приветствие / startUseCase", "use-cases/start-use-case.mjs", "execute(body) извлекает chatId и имя; отправляет приветствие")
+    Component(convertUseCase, "Конвертация / convertCurrencyUseCase", "use-cases/convert-currency-use-case.mjs", "execute(params) вызывает isValid; получает подготовленные сумму и валюты либо null; при успехе получает курс, считает и отправляет результат")
+    Component(weatherUseCase, "Погода / weatherUseCase", "use-cases/weather-use-case.mjs", "execute({ chatId, city }) вызывает isValid; при успехе получает и отправляет погоду; при ошибке проверки завершает выполнение")
   }
 
   Boundary(adaptersLayer, "Adapters", "слой") {
@@ -77,9 +77,9 @@ Rel_(controller, dispatcher, "Передаёт Update без await; перехв
 Rel_(dispatcher, commandCatalog, "Использует команды для useCaseSelector и справки", "-[norank]->>")
 Rel_(dispatcher, telegramClient, "Читает botInfo.username и отправляет справку", "-[norank]->>")
 Rel_(dispatcher, messages, "Формирует ответ по умолчанию", "-[norank]->>")
-Rel_(dispatcher, startUseCase, "Передаёт body в handle", "-[norank]->>")
-Rel_(dispatcher, convertUseCase, "Передаёт chatId и text в handle", "-[norank]->>")
-Rel_(dispatcher, weatherUseCase, "Передаёт chatId и text в handle", "-[norank]->>")
+Rel_(dispatcher, startUseCase, "Передаёт body в execute", "-[norank]->>")
+Rel_(dispatcher, convertUseCase, "Передаёт объект с chatId, суммой и валютами в execute", "-[norank]->>")
+Rel_(dispatcher, weatherUseCase, "Передаёт объект с chatId и city в execute", "-[norank]->>")
 
 Rel_(startUseCase, commandCatalog, "Передаёт список команд в презентер", "-[norank]->>")
 Rel_(startUseCase, startPresenter, "Формирует приветствие", "-[norank]->>")
@@ -109,6 +109,9 @@ note bottom of applicationLayer
   Показаны фактические зависимости текущего кода:
   Application импортирует презентеры из Presentation.
   Диспетчер использует Telegram Adapter напрямую.
+  Параметры /convert и /weather выделяются в Presentation.
+  В Application isValid проверяет их и отправляет ошибки;
+  для конвертации также возвращает подготовленные значения.
 end note
 
 SHOW_LEGEND()

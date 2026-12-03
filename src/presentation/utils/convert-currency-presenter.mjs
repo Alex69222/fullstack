@@ -18,11 +18,11 @@ export const convertCurrencyPresenter = {
 
   sameCurrencyResult(amount, currency, date) {
     const formattedAmount = amount.toLocaleString('en-US', { maximumFractionDigits: 4 });
-    return `💱 ${formattedAmount} ${currency} = ${formattedAmount} ${currency}\nКурс на ${date}: 1 ${currency} = 1 ${currency}`;
+    return `${formattedAmount} ${currency} = ${formattedAmount} ${currency}\nКурс на ${date}: 1 ${currency} = 1 ${currency}`;
   },
 
   differentCurrencyResult(amount, sourceCurrency, targetCurrency, result, rate, date) {
     const formattedResult = result.toLocaleString('en-US', { maximumFractionDigits: 4 });
-    return `💱 ${amount} ${sourceCurrency} = ${formattedResult} ${targetCurrency}\nКурс на ${date}: 1 ${sourceCurrency} = ${rate} ${targetCurrency}`;
+    return `${amount} ${sourceCurrency} = ${formattedResult} ${targetCurrency}\nКурс на ${date}: 1 ${sourceCurrency} = ${rate} ${targetCurrency}`;
   },
 };

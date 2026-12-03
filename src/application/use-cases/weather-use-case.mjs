@@ -3,11 +3,19 @@ import { weatherApiClient } from '../../adapters/weather-api-client.mjs';
 import { weatherPresenter } from '../../presentation/utils/weather-presenter.mjs';
 
 export const weatherUseCase = {
-  async handle(chatId, text) {
-    const city = text.trim().split(/\s+/).slice(1).join(' ');
-
+  async isValid({ chatId, city }) {
     if (!city) {
       await telegramAdapter.sendMessage(chatId, weatherPresenter.cityRequired());
+      return false;
+    }
+
+    return true;
+  },
+
+  async execute({ chatId, city }) {
+    const isValid = await this.isValid({ chatId, city });
+
+    if (!isValid) {
       return;
     }
 

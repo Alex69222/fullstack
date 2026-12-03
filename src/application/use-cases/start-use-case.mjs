@@ -3,7 +3,7 @@ import { startPresenter } from '../../presentation/utils/start-presenter.mjs';
 import { commands } from '../commands.mjs';
 
 export const startUseCase = {
-  async handle(body) {
+  async execute(body) {
     const chatId = body?.message?.chat?.id;
     const userFirstName = body?.message?.from?.first_name;
 

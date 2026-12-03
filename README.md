@@ -130,12 +130,14 @@ server/
 
 | Часть | Ответственность |
 | --- | --- |
-| Presentation | Приём Telegram Update, выбор обработчика, проверка адресата в группах, формирование текстов |
-| Application | Проверка параметров команд, запрос курса или погоды, расчёт конвертации и отправка ответа |
+| Presentation | Приём Telegram Update, выбор обработчика, проверка адресата в группах, выделение параметров команд, формирование текстов |
+| Application | Проверка и приведение параметров команд к нужному формату, запрос курса или погоды, расчёт конвертации и отправка ответа |
 | Adapters | Исходящие HTTP-запросы и хранение информации о боте |
 | `index.mjs` | Сборка приложения, получение информации о боте, запуск сервера и регистрация webhook |
 
 Application импортирует презентеры из Presentation и отправляет ответы через `telegramAdapter`. Диспетчер также использует Telegram-адаптер для чтения `botInfo` и отправки справки.
+
+Согласованное разделение для `/convert` и `/weather`: Presentation выделяет параметры из текста команды и передаёт их объектом в `execute` соответствующего use case. В Application метод `execute` сначала вызывает `isValid` и при неуспешной проверке завершает выполнение. Проверка и приведение значений к нужному формату остаются внутри use case; конвертация использует подготовленный результат `isValid` без повторного преобразования.
 
 ## Presentation
 
@@ -156,10 +158,18 @@ Application импортирует презентеры из Presentation и о�
 1. Если в обновлении нет `body.message`, завершить обработку. Редактирования, публикации каналов и callback-обновления игнорируются.
 2. Из первого слова текста выделить команду и необязательный суффикс `@username` (имя бота), привести их к нижнему регистру.
 3. Для `group` и `supergroup` проверить суффикс по `telegramAdapter.botInfo.username` (имя бота). Без совпадающего адресата завершить обработку.
-4. Найти обработчик в `useCaseSelector`, вызвать его и завершить обработку.
+4. Найти обработчик в `useCaseSelector`, дождаться его выполнения через `await handler(body)` и завершить обработку.
 5. Если обработчика нет, отправить справку через `botMessagesPresenter.availableCommands`.
 
-Диспетчер передаёт `body` в `startUseCase.handle`, а `chatId` и полный исходный текст — в `convertCurrencyUseCase.handle` и `weatherUseCase.handle`.
+Обработчики в `useCaseSelector` возвращают Promise вызова `execute` без собственного `async` / `await`:
+
+| Команда | Вызов use case |
+| --- | --- |
+| `/start` | `startUseCase.execute(body)` |
+| `/convert` | `convertCurrencyUseCase.execute({ chatId, amountText, sourceCurrencyText, targetCurrencyText })` |
+| `/weather` | `weatherUseCase.execute({ chatId, city })` |
+
+Для `/convert` обработчик выделяет три слова после команды: сумму, исходную и целевую валюты. Для `/weather` берёт весь текст после команды, объединяя слова названия города одиночными пробелами. `/start` по-прежнему получает `body` и извлекает данные пользователя внутри use case.
 
 ### Презентеры
 
@@ -178,7 +188,7 @@ Application импортирует презентеры из Presentation и о�
 
 ### Приветствие
 
-`startUseCase.handle(body)` извлекает `chatId` и `first_name`, вызывает `startPresenter.start(userFirstName, Object.values(commands))` и отправляет результат через Telegram-адаптер.
+`startUseCase.execute(body)` извлекает `chatId` и `first_name`, вызывает `startPresenter.start(userFirstName, Object.values(commands))` и отправляет результат через Telegram-адаптер.
 
 Пример:
 
@@ -196,11 +206,11 @@ Application импортирует презентеры из Presentation и о�
 
 ### Конвертация валют
 
-`convertCurrencyUseCase.handle(chatId, text)`:
+`convertCurrencyUseCase.execute({ chatId, amountText, sourceCurrencyText, targetCurrencyText })`:
 
-1. Выделяет сумму, исходную и целевую валюты после команды.
-2. Заменяет запятую в сумме на точку, преобразует её через `Number`. Обе валюты приводит к верхнему регистру.
-3. Проверяет, что сумма — конечное число больше нуля, а валюты — строки из латинских букв. При ошибке отправляет `invalidRequest()` с форматом и примером.
+1. Вызывает `isValid` с полученным объектом параметров и сохраняет результат в `validatedParams`.
+2. Внутри `isValid` заменяет запятую в сумме на точку, преобразует её через `Number`. Обе валюты приводит к верхнему регистру.
+3. Внутри `isValid` проверяет, что сумма — конечное число больше нуля, а валюты — строки из латинских букв. При ошибке отправляет `invalidRequest()` с форматом и примером и возвращает `null`; `execute` завершает выполнение. При успехе `isValid` возвращает `{ amount, sourceCurrency, targetCurrency }`, которые `execute` использует без повторного преобразования.
 4. Запрашивает курс через `frankfurterApiClient.getRate(sourceCurrency, targetCurrency)`.
 5. При `rateData.error` и наличии `currency` отправляет `invalidCurrency(currency)`. При ошибке без валюты отправляет `serviceUnavailable()`.
 6. Для одинаковых валют отправляет `sameCurrencyResult` с исходной суммой, курсом 1 и датой из ответа сервиса.
@@ -232,10 +242,10 @@ Application импортирует презентеры из Presentation и о�
 
 ### Погода
 
-`weatherUseCase.handle(chatId, text)`:
+`weatherUseCase.execute({ chatId, city })`:
 
-1. Берёт весь текст после команды как название города, объединяя слова одиночными пробелами.
-2. Если город не указан, отправляет `cityRequired()` с форматом и примером команды, без обращения к сервису.
+1. Вызывает `isValid({ chatId, city })` и сохраняет результат в переменную `isValid`.
+2. Если город не указан, метод `isValid` отправляет `cityRequired()` с форматом и примером команды и возвращает `false`; `execute` завершает выполнение без обращения к сервису. При наличии города `isValid` возвращает `true`.
 3. Запрашивает текущую погоду через `weatherApiClient.getForecast(city)`.
 4. При `forecast.error` и наличии `city` отправляет `cityNotFound(city)`. При ошибке без города отправляет `serviceUnavailable()`.
 5. При успехе передаёт ответ сервиса в `weatherPresenter.weather(forecast)` и отправляет полученный текст.

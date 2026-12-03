@@ -3,8 +3,7 @@ import { frankfurterApiClient } from '../../adapters/frankfurter-api-client.mjs'
 import { convertCurrencyPresenter } from '../../presentation/utils/convert-currency-presenter.mjs';
 
 export const convertCurrencyUseCase = {
-  async handle(chatId, text) {
-    const [, amountText, sourceCurrencyText, targetCurrencyText] = text.trim().split(/\s+/);
+  async isValid({ chatId, amountText, sourceCurrencyText, targetCurrencyText }) {
     const amount = Number(amountText?.replace(',', '.'));
     const sourceCurrency = sourceCurrencyText?.toUpperCase();
     const targetCurrency = targetCurrencyText?.toUpperCase();
@@ -19,9 +18,25 @@ export const convertCurrencyUseCase = {
       !currencyPattern.test(targetCurrency)
     ) {
       await telegramAdapter.sendMessage(chatId, convertCurrencyPresenter.invalidRequest());
+      return null;
+    }
+
+    return { amount, sourceCurrency, targetCurrency };
+  },
+
+  async execute({ chatId, amountText, sourceCurrencyText, targetCurrencyText }) {
+    const validatedParams = await this.isValid({
+      chatId,
+      amountText,
+      sourceCurrencyText,
+      targetCurrencyText,
+    });
+
+    if (!validatedParams) {
       return;
     }
 
+    const { amount, sourceCurrency, targetCurrency } = validatedParams;
     const rateData = await frankfurterApiClient.getRate(sourceCurrency, targetCurrency);
 
     if (rateData.error) {
