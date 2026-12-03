@@ -1,0 +1,77 @@
+@startuml convert_currency_components
+!include <C4/C4_Component>
+
+LAYOUT_TOP_DOWN()
+
+title Компоненты сценария /convert — конвертация валют
+caption Номера обозначают порядок вызовов успешного сценария. Компоненты сгруппированы по слоям.
+
+System_Ext(telegramWebhook, "Telegram — webhook", "Входящее сообщение /convert <сумма> <из валюты> <в валюту>")
+System_Ext(telegramBotApi, "Telegram — Bot API", "Доставляет результат или ошибку в чат пользователя")
+System_Ext(currencyApi, "Frankfurter", "Возвращает date и rate либо ошибку")
+
+Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
+  Boundary(presentationLayer, "Presentation", "слой") {
+    Component(controller, "telegramController", "telegram-controller.mjs", "Проверяет секрет webhook; при неверном секрете возвращает 403")
+    Component(dispatcher, "useCaseDispatcher", "use-case-dispatcher.mjs", "Выбирает /convert; выделяет chatId и три параметра; в группах проверяет адресата")
+    Component(presenter, "convertCurrencyPresenter", "utils/convert-currency-presenter.mjs", "Результат с курсом и датой; сообщения об ошибках ввода, валюты и сервиса")
+    Component(commandHelp, "commandHelp", "utils/command-help.mjs", "Формат и пример /convert для ошибок ввода и неизвестной валюты")
+  }
+  Boundary(applicationLayer, "Application", "слой") {
+    Component(useCase, "convertCurrencyUseCase", "convert-currency-use-case.mjs", "execute вызывает isValid; получает подготовленные сумму и валюты; запрашивает курс и рассчитывает результат")
+    Component(commandCatalog, "commands", "commands.mjs", "commands.convert = /convert")
+  }
+  Boundary(adaptersLayer, "Adapters", "слой") {
+    Component(currencyClient, "frankfurterApiClient", "frankfurter-api-client.mjs", "getRate(from, to): курс либо error с reason: invalidCurrency или serviceUnavailable")
+    Component(telegramClient, "telegramAdapter", "telegram-adapter.mjs", "sendMessage(chatId, text): отправляет текст и удаляет прежнюю клавиатуру")
+  }
+}
+
+' Слои расположены сверху вниз: Presentation, Application, Adapters.
+Rel_D(telegramWebhook, controller, "1. POST /telegram/webhook", "HTTPS / JSON")
+Rel_R(controller, dispatcher, "2. useCaseDispatcher(body), без await")
+Rel_D(dispatcher, useCase, "3. execute({ chatId, amountText, sourceCurrencyText, targetCurrencyText })")
+Rel_D(useCase, currencyClient, "4. getRate(sourceCurrency, targetCurrency) → rateData")
+Rel_D(currencyClient, currencyApi, "5. GET /v2/rate/{from}/{to}", "HTTPS / JSON")
+Rel_U(useCase, presenter, "6. sameCurrencyResult(...) или differentCurrencyResult(...) → текст")
+Rel_D(useCase, telegramClient, "7. sendMessage(chatId, текст)")
+Rel_D(telegramClient, telegramBotApi, "8. POST /sendMessage", "HTTPS / Bot API")
+
+Rel_(dispatcher, commandCatalog, "Ключ commands.convert в useCaseSelector", "-[norank]->>")
+Rel_R(presenter, commandHelp, "Формат и пример при ошибке")
+Rel_(presenter, commandCatalog, "Ключ commands.convert", "-[norank]->>")
+Rel_D(commandHelp, commandCatalog, "Команда как ключ и в примере")
+Rel_(dispatcher, telegramClient, "Читает botInfo.username в группах", "-[norank]->>")
+
+Lay_D(controller, presenter)
+Lay_D(dispatcher, commandHelp)
+Lay_D(presenter, useCase)
+Lay_R(useCase, commandCatalog)
+Lay_R(currencyClient, telegramClient)
+
+note left of controller
+  После запуска диспетчера контроллер возвращает { ok: true }.
+  Обрабатываются только Update с message;
+  в группах нужен собственный @username в команде.
+end note
+
+note left of useCase
+  isValid заменяет запятую в сумме на точку, приводит валюты
+  к верхнему регистру и проверяет положительную конечную
+  сумму и буквенные коды валют.
+
+  Ошибка ввода: invalidRequest() → sendMessage; завершение без API.
+  Ошибка API с currency: invalidCurrency(currency) → sendMessage.
+  Остальные ошибки API: serviceUnavailable() → sendMessage.
+
+  Одинаковые валюты: запрос курса всё равно выполняется;
+  результат сохраняет сумму, курс в ответе равен 1.
+  Разные валюты: result = amount * rateData.rate.
+end note
+
+legend bottom
+  Telegram показан двумя узлами: входящий webhook и исходящий Bot API.
+  Стрелки без номера показывают вспомогательные зависимости.
+  Application вызывает презентер из Presentation — как в текущем коде.
+endlegend
+@enduml

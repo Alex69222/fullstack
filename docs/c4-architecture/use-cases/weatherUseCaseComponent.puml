@@ -1,0 +1,77 @@
+@startuml weather_components
+!include <C4/C4_Component>
+
+LAYOUT_TOP_DOWN()
+
+title Компоненты сценария /weather — текущая погода
+caption Номера обозначают порядок вызовов успешного сценария. Компоненты сгруппированы по слоям.
+
+System_Ext(telegramWebhook, "Telegram — webhook", "Входящее сообщение /weather <город>")
+System_Ext(telegramBotApi, "Telegram — Bot API", "Доставляет погоду или ошибку в чат пользователя")
+System_Ext(weatherApi, "WeatherAPI.com", "Возвращает location и current либо ошибку")
+
+Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
+  Boundary(presentationLayer, "Presentation", "слой") {
+    Component(controller, "telegramController", "telegram-controller.mjs", "Проверяет секрет webhook; при неверном секрете возвращает 403")
+    Component(dispatcher, "useCaseDispatcher", "use-case-dispatcher.mjs", "Выбирает /weather; выделяет chatId и весь текст города после команды; в группах проверяет адресата")
+    Component(presenter, "weatherPresenter", "utils/weather-presenter.mjs", "Город, страна, погода, температура, ветер, влажность, осадки, дата и время; сообщения об ошибках")
+    Component(weatherMessages, "weatherMessagePresenter", "utils/weather-message-presenter.mjs", "Эмодзи для 60 кодов WeatherAPI; для ясной ночи презентер отдельно использует is_day")
+    Component(commandHelp, "commandHelp", "utils/command-help.mjs", "Формат и пример /weather для ошибок ввода и неизвестного города")
+  }
+  Boundary(applicationLayer, "Application", "слой") {
+    Component(useCase, "weatherUseCase", "weather-use-case.mjs", "execute({ chatId, city }) вызывает isValid; при успехе запрашивает погоду, формирует и отправляет ответ")
+    Component(commandCatalog, "commands", "commands.mjs", "commands.weather = /weather")
+  }
+  Boundary(adaptersLayer, "Adapters", "слой") {
+    Component(weatherClient, "weatherApiClient", "weather-api-client.mjs", "getForecast(city): погода либо error с reason: cityNotFound или serviceUnavailable")
+    Component(telegramClient, "telegramAdapter", "telegram-adapter.mjs", "sendMessage(chatId, text): отправляет текст и удаляет прежнюю клавиатуру")
+  }
+}
+
+' Слои расположены сверху вниз: Presentation, Application, Adapters.
+Rel_D(telegramWebhook, controller, "1. POST /telegram/webhook", "HTTPS / JSON")
+Rel_R(controller, dispatcher, "2. useCaseDispatcher(body), без await")
+Rel_D(dispatcher, useCase, "3. execute({ chatId, city })")
+Rel_D(useCase, weatherClient, "4. getForecast(city) → forecast")
+Rel_D(weatherClient, weatherApi, "5. GET /v1/current.json: key, q=city, lang=ru", "HTTPS / JSON")
+Rel_U(useCase, presenter, "6. weather(forecast) → текст")
+Rel_D(useCase, telegramClient, "7. sendMessage(chatId, текст)")
+Rel_D(telegramClient, telegramBotApi, "8. POST /sendMessage", "HTTPS / Bot API")
+
+Rel_(dispatcher, commandCatalog, "Ключ commands.weather в useCaseSelector", "-[norank]->>")
+Rel_R(presenter, commandHelp, "Формат и пример при ошибке")
+Rel_(presenter, commandCatalog, "Ключ commands.weather", "-[norank]->>")
+Rel_D(commandHelp, commandCatalog, "Команда как ключ и в примере")
+Rel_R(presenter, weatherMessages, "Эмодзи по current.condition.code")
+Rel_(dispatcher, telegramClient, "Читает botInfo.username в группах", "-[norank]->>")
+
+Lay_D(controller, presenter)
+Lay_D(dispatcher, commandHelp)
+Lay_D(presenter, useCase)
+Lay_R(commandHelp, weatherMessages)
+Lay_R(useCase, commandCatalog)
+Lay_R(weatherClient, telegramClient)
+
+note left of controller
+  После запуска диспетчера контроллер возвращает { ok: true }.
+  Обрабатываются только Update с message;
+  в группах нужен собственный @username в команде.
+end note
+
+note left of useCase
+  Нет города: isValid вызывает cityRequired() и sendMessage;
+  execute завершается без обращения к API.
+
+  Ошибка API с city: cityNotFound(city) → sendMessage.
+  Остальные ошибки API: serviceUnavailable() → sendMessage.
+
+  При успехе weatherPresenter показывает дату и время
+  из location.localtime; осадки — только при precip_mm > 0.
+end note
+
+legend bottom
+  Telegram показан двумя узлами: входящий webhook и исходящий Bot API.
+  Стрелки без номера показывают вспомогательные зависимости.
+  Application вызывает презентер из Presentation — как в текущем коде.
+endlegend
+@enduml

@@ -1,0 +1,62 @@
+@startuml start_components
+!include <C4/C4_Component>
+
+LAYOUT_TOP_DOWN()
+
+title Компоненты сценария /start — приветствие
+caption Номера обозначают порядок вызовов. Компоненты сгруппированы по слоям.
+
+System_Ext(telegramWebhook, "Telegram — webhook", "Входящее сообщение /start")
+System_Ext(telegramBotApi, "Telegram — Bot API", "Доставляет ответ в чат пользователя")
+
+Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
+  Boundary(presentationLayer, "Presentation", "слой") {
+    Component(controller, "telegramController", "telegram-controller.mjs", "Проверяет секрет webhook; при неверном секрете возвращает 403")
+    Component(dispatcher, "useCaseDispatcher", "use-case-dispatcher.mjs", "Выбирает обработчик /start; в группах проверяет адресата по botInfo.username")
+    Component(presenter, "startPresenter", "utils/start-presenter.mjs", "Приветствие с именем или без имени и справка по командам")
+    Component(commandHelp, "commandHelp / formatCommandHelp", "utils/command-help.mjs", "Форматы и примеры /convert и /weather; /start в справку не входит")
+  }
+  Boundary(applicationLayer, "Application", "слой") {
+    Component(useCase, "startUseCase", "start-use-case.mjs", "execute(body): извлекает chatId и first_name; формирует и отправляет приветствие")
+    Component(commandCatalog, "commands", "commands.mjs", "Команды /start, /convert и /weather")
+  }
+  Boundary(adaptersLayer, "Adapters", "слой") {
+    Component(telegramClient, "telegramAdapter", "telegram-adapter.mjs", "sendMessage(chatId, text): отправляет текст и удаляет прежнюю клавиатуру")
+  }
+}
+
+' Слои расположены сверху вниз: Presentation, Application, Adapters.
+Rel_D(telegramWebhook, controller, "1. POST /telegram/webhook", "HTTPS / JSON")
+Rel_R(controller, dispatcher, "2. useCaseDispatcher(body), без await")
+Rel_D(dispatcher, useCase, "3. execute(body)")
+Rel_U(useCase, presenter, "4. start(first_name, Object.values(commands)) → текст")
+Rel_D(useCase, telegramClient, "5. sendMessage(chatId, текст)")
+Rel_D(telegramClient, telegramBotApi, "6. POST /sendMessage", "HTTPS / Bot API")
+
+Rel_(dispatcher, commandCatalog, "Ключ commands.start в useCaseSelector", "-[norank]->>")
+Rel_R(useCase, commandCatalog, "Список команд для приветствия")
+Rel_R(presenter, commandHelp, "formatCommandHelp(commands)")
+Rel_D(commandHelp, commandCatalog, "Команды как ключи и в примерах")
+Rel_(dispatcher, telegramClient, "Читает botInfo.username в группах", "-[norank]->>")
+
+Lay_D(controller, presenter)
+Lay_D(dispatcher, commandHelp)
+Lay_D(presenter, useCase)
+
+note left of controller
+  После запуска диспетчера контроллер возвращает { ok: true }.
+  Отклонение Promise диспетчера выводится в консоль.
+end note
+
+note left of useCase
+  Обрабатываются только Update с message.
+  В группах нужен собственный @username в команде.
+  Без имени пользователя приветствие остаётся общим.
+end note
+
+legend bottom
+  Telegram показан двумя узлами: входящий webhook и исходящий Bot API.
+  Стрелки без номера показывают вспомогательные зависимости.
+  Application вызывает презентер из Presentation — как в текущем коде.
+endlegend
+@enduml
