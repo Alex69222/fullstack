@@ -2,7 +2,7 @@
   "private": true,
   "scripts": {
     "start": "node --env-file-if-exists=.env --watch --inspect --experimental-network-inspection src/index.mjs",
-    "tunnel": "cloudflared tunnel --url http://localhost:$(node --env-file-if-exists=.env -p 'process.env.PORT')"
+    "tunnel": "cloudflared tunnel --url http://localhost:$(node --env-file-if-exists=.env --input-type=module -e 'import { PORT } from \"./src/token.mjs\"; console.log(PORT)')"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

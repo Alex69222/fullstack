@@ -1,5 +1,7 @@
+import { TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET } from '../token.mjs';
+
 export const telegramAdapter = {
-  baseUrl: `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`,
+  baseUrl: `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}`,
   botInfo: undefined,
 
   async getBotInfo() {
@@ -17,7 +19,7 @@ export const telegramAdapter = {
     const response = await fetch(`${this.baseUrl}/setWebhook`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, secret_token: process.env.TELEGRAM_WEBHOOK_SECRET }),
+      body: JSON.stringify({ url, secret_token: TELEGRAM_WEBHOOK_SECRET }),
     });
 
     return response.json();
