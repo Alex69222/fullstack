@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: telegram-bot
+    name: bot-assistant
     runtime: node
     plan: free
     buildCommand: npm ci
@@ -11,7 +11,7 @@ services:
       - key: APP_URL
         fromService:
           type: web
-          name: telegram-bot
+          name: bot-assistant
           envVarKey: RENDER_EXTERNAL_URL
       - key: TELEGRAM_BOT_TOKEN
         sync: false
