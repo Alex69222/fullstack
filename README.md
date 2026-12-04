@@ -36,12 +36,13 @@
 
 ## Локальный запуск
 
-Нужны Node.js с поддержкой флагов из `package.json` и отдельно установленный `cloudflared` для публичного туннеля.
+Нужны Node.js 24 с Corepack и отдельно установленный `cloudflared` для публичного туннеля. Версия pnpm закреплена в `package.json`.
 
 1. Установить зависимости из папки `server`:
 
    ```sh
-   npm install
+   corepack enable
+   pnpm install --frozen-lockfile
    ```
 
 2. Скопировать [.env.example](.env.example) в `.env` из папки `server`:
@@ -65,19 +66,19 @@
 3. Запустить туннель:
 
    ```sh
-   npm run tunnel
+   pnpm run tunnel
    ```
 
 4. Записать полученный публичный HTTPS-адрес в `APP_URL`.
 5. В другом терминале из папки `server` запустить сервер:
 
    ```sh
-   npm start
+   pnpm start
    ```
 
-`npm start` запускает `src/index.mjs`, загружает `.env` и `.env.local`, если они существуют, и включает `--watch`, `--inspect`, `--experimental-network-inspection`.
+`pnpm start` запускает `src/index.mjs`, загружает `.env` и `.env.local`, если они существуют, и включает `--watch`, `--inspect`, `--experimental-network-inspection`.
 
-`npm run tunnel` также загружает `.env` и `.env.local` через Node.js, импортирует `config` и направляет `cloudflared` на `http://localhost:<config.PORT>`. Сервер и туннель используют общий порт; по умолчанию — `3005`.
+`pnpm run tunnel` также загружает `.env` и `.env.local` через Node.js, импортирует `config` и направляет `cloudflared` на `http://localhost:<config.PORT>`. Сервер и туннель используют общий порт; по умолчанию — `3005`.
 
 [config.mjs](src/config.mjs) экспортирует объект `config` с ключами `APP_URL`, `PORT`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` и `WEATHER_API_KEY`. Значения читаются из `process.env` при импорте модуля; файлы окружения загружает Node.js. `PORT` преобразуется в число. Для остальных настроек значения по умолчанию не заданы. Приложение обращается к настройкам через `config.<ключ>`.
 

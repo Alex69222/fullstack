@@ -1,5 +1,6 @@
 {
   "private": true,
+  "packageManager": "pnpm@11.9.0",
   "scripts": {
     "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --watch --inspect --experimental-network-inspection src/index.mjs",
     "tunnel": "cloudflared tunnel --url http://localhost:$(node --env-file-if-exists=.env --env-file-if-exists=.env.local --input-type=module -e 'import { config } from \"./src/config.mjs\"; console.log(config.PORT)')"

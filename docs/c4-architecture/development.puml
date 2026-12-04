@@ -12,10 +12,10 @@ Deployment_Node(cloudflare, "Инфраструктура Cloudflare", "Cloudfla
 }
 
 Deployment_Node(local, "Компьютер разработчика", "Локальное окружение") {
-  Container(tunnel, "Клиент туннеля", "cloudflared", "npm run tunnel: перенаправляет запросы на localhost; получает config.PORT через Node.js из config.mjs")
+  Container(tunnel, "Клиент туннеля", "cloudflared", "pnpm run tunnel: перенаправляет запросы на localhost; получает config.PORT через Node.js из config.mjs")
 
   Deployment_Node(runtime, "Среда выполнения", "Node.js") {
-    Container(backend, "Бэкенд", "Hono / @hono/node-server / ES-модули .mjs", "npm start: src/index.mjs; /start, /convert и /weather; botInfo в памяти процесса")
+    Container(backend, "Бэкенд", "Hono / @hono/node-server / ES-модули .mjs", "pnpm start: src/index.mjs; /start, /convert и /weather; botInfo в памяти процесса")
   }
 }
 
@@ -37,10 +37,10 @@ note right of backend
   TELEGRAM_WEBHOOK_SECRET — секрет webhook
   WEATHER_API_KEY — ключ WeatherAPI.com
 
-  npm start включает ""--watch"", ""--inspect""
+  pnpm start включает ""--watch"", ""--inspect""
   и ""--experimental-network-inspection"".
 
-  npm run tunnel использует отдельно установленный cloudflared.
+  pnpm run tunnel использует отдельно установленный cloudflared.
   Скрипт загружает те же файлы окружения через Node.js
   и импортирует config.PORT с общим значением по умолчанию 3005.
 
