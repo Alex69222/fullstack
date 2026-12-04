@@ -12,7 +12,7 @@ Deployment_Node(cloudflare, "Инфраструктура Cloudflare", "Cloudfla
 }
 
 Deployment_Node(local, "Компьютер разработчика", "Локальное окружение") {
-  Container(tunnel, "Клиент туннеля", "cloudflared", "npm run tunnel: перенаправляет запросы на localhost; читает PORT из окружения или .env")
+  Container(tunnel, "Клиент туннеля", "cloudflared", "npm run tunnel: перенаправляет запросы на localhost; получает config.PORT через Node.js из config.mjs")
 
   Deployment_Node(runtime, "Среда выполнения", "Node.js") {
     Container(backend, "Бэкенд", "Hono / @hono/node-server / ES-модули .mjs", "npm start: src/index.mjs; /start, /convert и /weather; botInfo в памяти процесса")
@@ -21,16 +21,18 @@ Deployment_Node(local, "Компьютер разработчика", "Лока�
 
 Rel(telegram, publicEndpoint, "POST /telegram/webhook", "HTTPS / JSON")
 Rel(publicEndpoint, tunnel, "Передаёт запросы через туннель", "Cloudflare Tunnel")
-Rel(tunnel, backend, "Перенаправляет запросы на PORT; сервер по умолчанию слушает 3000", "HTTP / localhost")
+Rel(tunnel, backend, "Перенаправляет запросы на config.PORT; общий порт по умолчанию 3005", "HTTP / localhost")
 Rel(backend, telegram, "Получает botInfo, регистрирует webhook и отправляет текстовые ответы", "HTTPS / Bot API")
 Rel(backend, weatherApi, "Получает текущую погоду по городу; key и lang=ru", "HTTPS / JSON")
 Rel(backend, currencyApi, "Получает курс для расчёта конвертации", "HTTPS / JSON")
 
 note right of backend
-  Настройки загружаются из server/.env;
-  шаблон с заглушками — server/.env.example:
+  Node.js загружает server/.env и server/.env.local,
+  если они существуют. config.mjs экспортирует объект config
+  со значениями из process.env.
+  Шаблон с заглушками — server/.env.example:
   APP_URL — публичный адрес туннеля
-  PORT — порт сервера; по умолчанию 3000
+  PORT — порт сервера; по умолчанию 3005
   TELEGRAM_BOT_TOKEN — токен бота
   TELEGRAM_WEBHOOK_SECRET — секрет webhook
   WEATHER_API_KEY — ключ WeatherAPI.com
@@ -39,11 +41,11 @@ note right of backend
   и ""--experimental-network-inspection"".
 
   npm run tunnel использует отдельно установленный cloudflared.
-  Скрипт загружает .env через Node.js; PORT задаётся явно,
-  поскольку у скрипта туннеля нет значения по умолчанию.
+  Скрипт загружает те же файлы окружения через Node.js
+  и импортирует config.PORT с общим значением по умолчанию 3005.
 
   При запуске getBotInfo вызывается до запуска сервера,
-  затем регистрируется /telegram/webhook относительно APP_URL.
+  затем регистрируется /telegram/webhook относительно config.APP_URL.
   Cloudflare Tunnel обслуживает входящие webhook.
   Все исходящие запросы к API выполняет сам Node.js.
   После перезапуска botInfo запрашивается заново.

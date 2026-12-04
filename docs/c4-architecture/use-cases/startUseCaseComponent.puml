@@ -10,6 +10,7 @@ System_Ext(telegramWebhook, "Telegram — webhook", "Входящее сообщ
 System_Ext(telegramBotApi, "Telegram — Bot API", "Доставляет ответ в чат пользователя")
 
 Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
+  Component(configuration, "config", "config.mjs", "Объект настроек из переменных окружения")
   Boundary(presentationLayer, "Presentation", "слой") {
     Component(controller, "telegramController", "telegram-controller.mjs", "Проверяет секрет webhook; при неверном секрете возвращает 403")
     Component(dispatcher, "useCaseDispatcher", "use-case-dispatcher.mjs", "Выбирает обработчик /start; в группах проверяет адресата по botInfo.username")
@@ -38,6 +39,8 @@ Rel_R(useCase, commandCatalog, "Список команд для приветс�
 Rel_R(presenter, commandHelp, "formatCommandHelp(commands)")
 Rel_D(commandHelp, commandCatalog, "Команды как ключи и в примерах")
 Rel_(dispatcher, telegramClient, "Читает botInfo.username в группах", "-[norank]->>")
+Rel_(controller, configuration, "Читает config.TELEGRAM_WEBHOOK_SECRET", "-[norank]->>")
+Rel_(telegramClient, configuration, "Читает токен и секрет webhook из config", "-[norank]->>")
 
 Lay_D(controller, presenter)
 Lay_D(dispatcher, commandHelp)

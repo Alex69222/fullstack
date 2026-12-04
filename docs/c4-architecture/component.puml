@@ -11,6 +11,7 @@ System_Ext(currencyApi, "Frankfurter", "Курс валютной пары")
 
 Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
   Component(startup, "Инициализация сервера", "index.mjs", "Получает botInfo; подключает контроллер через app.route; задаёт notFound; запускает сервер и регистрирует webhook")
+  Component(configuration, "Конфигурация", "config.mjs", "Экспортирует объект config из process.env; PORT преобразует в число, по умолчанию 3005; остальные значения без подмен")
 
   Boundary(presentationLayer, "Presentation", "слой") {
     together {
@@ -37,12 +38,13 @@ Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
 
   Boundary(adaptersLayer, "Adapters", "слой") {
     Component(telegramClient, "Telegram Adapter", "telegram-adapter.mjs", "getBotInfo сохраняет botInfo; setWebhook регистрирует webhook; sendMessage отправляет текст и удаляет прежнюю клавиатуру")
-    Component(weatherClient, "Weather API Client", "weather-api-client.mjs", "getForecast(city): key из WEATHER_API_KEY, q и lang=ru; результат либо error с reason: cityNotFound или serviceUnavailable")
+    Component(weatherClient, "Weather API Client", "weather-api-client.mjs", "getForecast(city): key из config.WEATHER_API_KEY, q и lang=ru; результат либо error с reason: cityNotFound или serviceUnavailable")
     Component(currencyClient, "Frankfurter API Client", "frankfurter-api-client.mjs", "getRate(from, to): курс либо error с reason: invalidCurrency или serviceUnavailable")
   }
 }
 
 ' Горизонтальные ряды компонентов внутри слоёв.
+Lay_R(startup, configuration)
 Lay_R(controller, dispatcher)
 Lay_R(startPresenter, commandHelp)
 Lay_R(commandHelp, messages)
@@ -71,6 +73,10 @@ Lay_D(startUseCase, weatherClient)
 Lay_D(weatherClient, weatherApi)
 
 ' norank сохраняет связи, не позволяя им менять порядок рядов.
+Rel_(startup, configuration, "Читает config.PORT и config.APP_URL", "-[norank]->>")
+Rel_(controller, configuration, "Читает config.TELEGRAM_WEBHOOK_SECRET", "-[norank]->>")
+Rel_(telegramClient, configuration, "Читает config.TELEGRAM_BOT_TOKEN и config.TELEGRAM_WEBHOOK_SECRET", "-[norank]->>")
+Rel_(weatherClient, configuration, "Читает config.WEATHER_API_KEY", "-[norank]->>")
 Rel_(startup, telegramClient, "Получает botInfo и регистрирует webhook", "-[norank]->>")
 Rel_D(startup, controller, "Подключает через app.route('/telegram', telegramController)")
 Rel_(controller, dispatcher, "Передаёт Update без await; перехватывает отклонение Promise", "-[norank]->>")

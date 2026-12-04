@@ -21,6 +21,9 @@ Rel(backend, currencyApi, "GET /v2/rate/{from}/{to}", "HTTPS / JSON")
 note right of backend
   Три слоя: Presentation, Application и Adapters.
 
+  Настройки читаются через объект config из config.mjs.
+  config.PORT — число; по умолчанию 3005.
+
   telegramAdapter.botInfo содержит результат getMe
   в памяти процесса. username (имя бота) используется для проверки
   обращений к боту в группах и супергруппах.

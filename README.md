@@ -1,6 +1,6 @@
 # Telegram-бот
 
-Бот на Node.js и Hono: приветствует пользователя, конвертирует валюты по курсу Frankfurter API и показывает текущую погоду в городе через WeatherAPI.com. Каждый сценарий выполняется одной командой.
+Бот на Node.js и Hono: приветствует пользователя, конвертирует валюты по курсу Frankfurter API и показывает текущую погоду в городе через WeatherAPI.com. Каждый сценарий выполняется одной командой, без кнопок и пошагового диалога.
 
 ## Команды
 
@@ -55,7 +55,7 @@
    | Переменная | Значение |
    | --- | --- |
    | `APP_URL` | Публичный HTTPS-адрес туннеля |
-   | `PORT` | Локальный порт сервера, например `3000` |
+   | `PORT` | Локальный порт сервера; при отсутствии или пустом значении используется `3005` |
    | `TELEGRAM_BOT_TOKEN` | Токен Telegram-бота |
    | `TELEGRAM_WEBHOOK_SECRET` | Секрет для регистрации и проверки webhook |
    | `WEATHER_API_KEY` | API-ключ WeatherAPI.com из [личного кабинета](https://www.weatherapi.com/my/) |
@@ -75,9 +75,11 @@
    npm start
    ```
 
-`npm start` запускает `src/index.mjs`, загружает `.env` и включает `--watch`, `--inspect`, `--experimental-network-inspection`.
+`npm start` запускает `src/index.mjs`, загружает `.env` и `.env.local`, если они существуют, и включает `--watch`, `--inspect`, `--experimental-network-inspection`.
 
-`npm run tunnel` загружает `.env` через Node.js и направляет `cloudflared` на `http://localhost:<PORT>`. Для туннеля `PORT` нужно задать явно; сервер при отсутствии `PORT` использует `3000`.
+`npm run tunnel` также загружает `.env` и `.env.local` через Node.js, импортирует `config` и направляет `cloudflared` на `http://localhost:<config.PORT>`. Сервер и туннель используют общий порт; по умолчанию — `3005`.
+
+[config.mjs](src/config.mjs) экспортирует объект `config` с ключами `APP_URL`, `PORT`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` и `WEATHER_API_KEY`. Значения читаются из `process.env` при импорте модуля; файлы окружения загружает Node.js. `PORT` преобразуется в число. Для остальных настроек значения по умолчанию не заданы. Приложение обращается к настройкам через `config.<ключ>`.
 
 При запуске приложение вызывает `telegramAdapter.getBotInfo()` и сохраняет успешный результат `getMe` в `telegramAdapter.botInfo`. Затем запускает сервер, формирует URL `/telegram/webhook` относительно `APP_URL` и регистрирует его через Telegram Bot API с `TELEGRAM_WEBHOOK_SECRET`. Туннель обслуживает входящие webhook, исходящие запросы к API выполняет Node.js.
 
@@ -102,6 +104,7 @@ server/
     c4-architecture/
   src/
     index.mjs
+    config.mjs
     presentation/
       telegram-controller.mjs
       use-case-dispatcher.mjs
@@ -134,6 +137,7 @@ server/
 | Application | Проверка и приведение параметров команд к нужному формату, запрос курса или погоды, расчёт конвертации и отправка ответа |
 | Adapters | Исходящие HTTP-запросы и хранение информации о боте |
 | `index.mjs` | Сборка приложения, получение информации о боте, запуск сервера и регистрация webhook |
+| `config.mjs` | Экспорт объекта `config` со значениями из окружения и портом по умолчанию `3005` |
 
 Application импортирует презентеры из Presentation и отправляет ответы через `telegramAdapter`. Диспетчер также использует Telegram-адаптер для чтения `botInfo` и отправки справки.
 
@@ -147,7 +151,7 @@ Application импортирует презентеры из Presentation и о�
 
 `index.mjs` подключает его через `app.route('/telegram', telegramController)`. Итоговый адрес — `POST /telegram/webhook`. Общий обработчик `notFound` находится в основном приложении.
 
-Контроллер сравнивает `X-Telegram-Bot-Api-Secret-Token` с `TELEGRAM_WEBHOOK_SECRET` через `timingSafeEqual`. Неверный секрет получает HTTP 403. После чтения JSON контроллер запускает `useCaseDispatcher(body)` без ожидания завершения и возвращает `{ ok: true }`. Отклонение Promise диспетчера перехватывается через `.catch` и выводится в консоль.
+Контроллер сравнивает `X-Telegram-Bot-Api-Secret-Token` с `config.TELEGRAM_WEBHOOK_SECRET` через `timingSafeEqual`. Неверный секрет получает HTTP 403. После чтения JSON контроллер запускает `useCaseDispatcher(body)` без ожидания завершения и возвращает `{ ok: true }`. Отклонение Promise диспетчера перехватывается через `.catch` и выводится в консоль.
 
 ### Диспетчер
 
@@ -182,7 +186,7 @@ Application импортирует презентеры из Presentation и о�
 | `weatherPresenter` | Текущая погода, подсказки для отсутствующего и ненайденного города, недоступность сервиса |
 | `weatherMessagePresenter` | Соответствие кодов WeatherAPI погодным эмодзи |
 
-`telegramAdapter.sendMessage` при отсутствии `keyboard` удаляет прежнюю обычную клавиатуру.
+Текущие сценарии не передают `keyboard` в `telegramAdapter.sendMessage`, поэтому адаптер удаляет прежнюю обычную клавиатуру.
 
 ## Application
 
@@ -218,17 +222,17 @@ Application импортирует презентеры из Presentation и о�
 
 Список поддерживаемых валют определяет Frankfurter. Локальная проверка контролирует только формат буквенного кода; например, `XXX` проходит её, но может быть отклонён сервисом.
 
-Результат форматируется через `toLocaleString('en-US', { maximumFractionDigits: 4 })`: разделитель тысяч — запятая, дробной части — точка, не больше четырёх дробных знаков. Для одинаковых валют форматируется сумма с обеих сторон равенства. Сам курс выводится из ответа сервиса без такого округления.
+Результат форматируется через `toLocaleString('en-US', { maximumFractionDigits: 4 })`: разделитель тысяч — запятая, дробной части — точка, не больше четырёх дробных знаков. Для одинаковых валют форматируется сумма с обеих сторон равенства. Для разных валют исходная сумма выводится без такого форматирования. Сам курс выводится из ответа сервиса без такого округления.
 
 Примеры успешных ответов:
 
 ```text
-💱 100 USD = 89.318 EUR
+100 USD = 89.318 EUR
 Курс на 2026-11-10: 1 USD = 0.89318 EUR
 ```
 
 ```text
-💱 1,000,000 USD = 1,000,000 USD
+1,000,000 USD = 1,000,000 USD
 Курс на 2026-11-10: 1 USD = 1 USD
 ```
 
@@ -298,7 +302,7 @@ Application импортирует презентеры из Presentation и о�
 
 [weather-api-client.mjs](src/adapters/weather-api-client.mjs) выполняет `GET https://api.weatherapi.com/v1/current.json` с параметрами:
 
-- `key` — значение `process.env.WEATHER_API_KEY`;
+- `key` — значение `config.WEATHER_API_KEY`;
 - `q` — название города из `getForecast(city)`;
 - `lang=ru` — русский язык описания погоды.
 
@@ -312,14 +316,14 @@ Application импортирует презентеры из Presentation и о�
 
 ### Telegram-адаптер
 
-[telegram-adapter.mjs](src/adapters/telegram-adapter.mjs) формирует URL Telegram Bot API из `TELEGRAM_BOT_TOKEN`.
+[telegram-adapter.mjs](src/adapters/telegram-adapter.mjs) формирует URL Telegram Bot API из `config.TELEGRAM_BOT_TOKEN`. В текущих сценариях используются:
 
 | Метод или поле | Назначение |
 | --- | --- |
 | `botInfo` | Информация о боте в памяти текущего процесса |
 | `getBotInfo()` | Вызывает `getMe`, при успешном HTTP-ответе и `body.ok` записывает `body.result` в `botInfo`; возвращает JSON ответа |
-| `setWebhook(url)` | Регистрирует webhook с секретом из `TELEGRAM_WEBHOOK_SECRET` |
-| `sendMessage(chatId, text, keyboard)` | Отправляет текст с обычной клавиатурой или удаляет её при отсутствии `keyboard` |
+| `setWebhook(url)` | Регистрирует webhook с секретом из `config.TELEGRAM_WEBHOOK_SECRET` |
+| `sendMessage(chatId, text, keyboard)` | В текущих сценариях вызывается без `keyboard`, отправляет текст и удаляет прежнюю обычную клавиатуру |
 
 `getBotInfo()` вызывается один раз при запуске процесса до запуска сервера и регистрации webhook. Диспетчер использует сохранённый `username` (имя бота) для проверки адресата в группах.
 

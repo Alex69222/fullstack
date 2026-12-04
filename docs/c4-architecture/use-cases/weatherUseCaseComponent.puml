@@ -11,6 +11,7 @@ System_Ext(telegramBotApi, "Telegram — Bot API", "Доставляет пог�
 System_Ext(weatherApi, "WeatherAPI.com", "Возвращает location и current либо ошибку")
 
 Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
+  Component(configuration, "config", "config.mjs", "Объект настроек из переменных окружения")
   Boundary(presentationLayer, "Presentation", "слой") {
     Component(controller, "telegramController", "telegram-controller.mjs", "Проверяет секрет webhook; при неверном секрете возвращает 403")
     Component(dispatcher, "useCaseDispatcher", "use-case-dispatcher.mjs", "Выбирает /weather; выделяет chatId и весь текст города после команды; в группах проверяет адресата")
@@ -44,6 +45,9 @@ Rel_(presenter, commandCatalog, "Ключ commands.weather", "-[norank]->>")
 Rel_D(commandHelp, commandCatalog, "Команда как ключ и в примере")
 Rel_R(presenter, weatherMessages, "Эмодзи по current.condition.code")
 Rel_(dispatcher, telegramClient, "Читает botInfo.username в группах", "-[norank]->>")
+Rel_(controller, configuration, "Читает config.TELEGRAM_WEBHOOK_SECRET", "-[norank]->>")
+Rel_(telegramClient, configuration, "Читает токен и секрет webhook из config", "-[norank]->>")
+Rel_(weatherClient, configuration, "Читает config.WEATHER_API_KEY", "-[norank]->>")
 
 Lay_D(controller, presenter)
 Lay_D(dispatcher, commandHelp)
