@@ -3,7 +3,7 @@ services:
     name: bot-assistant
     runtime: node
     plan: free
-    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    buildCommand: pnpm install --frozen-lockfile
     startCommand: pnpm exec node src/index.mjs
     envVars:
       - key: NODE_VERSION
