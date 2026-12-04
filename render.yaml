@@ -5,6 +5,11 @@ services:
     plan: free
     buildCommand: pnpm install --frozen-lockfile
     startCommand: pnpm exec node --env-file=/etc/secrets/.env src/index.mjs
+    buildFilter:
+      ignoredPaths:
+        - "**/*.md"
+        - "docs/**"
+        - ".agents/**"
     envVars:
       - key: NODE_VERSION
         value: "24"
