@@ -2,7 +2,7 @@ import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { telegramAdapter } from './adapters/telegram-adapter.mjs';
 import { telegramController } from './presentation/telegram-controller.mjs';
-import { APP_URL, PORT } from './token.mjs';
+import { config } from './config.mjs';
 
 const app = new Hono();
 
@@ -11,10 +11,10 @@ app.notFound((context) => context.json({ message: 'There is nothing here. Really
 
 await telegramAdapter.getBotInfo();
 
-serve({ fetch: app.fetch, port: PORT }, async () => {
-  console.log(`Сервер работает на порту ${PORT}`);
+serve({ fetch: app.fetch, port: config.PORT }, async () => {
+  console.log(`Сервер работает на порту ${config.PORT}`);
 
-  const url = new URL('/telegram/webhook', APP_URL).href;
+  const url = new URL('/telegram/webhook', config.APP_URL).href;
   const result = await telegramAdapter.setWebhook(url);
   console.log('Регистрация webhook:', result);
 });

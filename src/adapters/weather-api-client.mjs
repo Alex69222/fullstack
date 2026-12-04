@@ -1,11 +1,11 @@
-import { WEATHER_API_KEY } from '../token.mjs';
+import { config } from '../config.mjs';
 
 export const weatherApiClient = {
   baseUrl: 'https://api.weatherapi.com/v1/current.json',
 
   async getForecast(city) {
     const url = new URL(this.baseUrl);
-    url.searchParams.set('key', WEATHER_API_KEY);
+    url.searchParams.set('key', config.WEATHER_API_KEY);
     url.searchParams.set('q', city);
     url.searchParams.set('lang', 'ru');
 
