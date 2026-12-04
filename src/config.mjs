@@ -5,3 +5,11 @@ export const config = {
   WEATHER_API_KEY: process.env.WEATHER_API_KEY,
   PORT: Number(process.env.PORT || 3005),
 };
+
+const missingKeys = Object.entries(config)
+  .filter(([, value]) => !String(value ?? '').trim())
+  .map(([key]) => key);
+
+if (missingKeys.length > 0) {
+  throw new Error(`Не заданы параметры конфигурации: ${missingKeys.join(', ')}`);
+}
