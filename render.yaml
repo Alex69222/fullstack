@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: telegram-bot
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: node src/index.mjs
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: APP_URL
+        fromService:
+          type: web
+          name: telegram-bot
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
+      - key: WEATHER_API_KEY
+        sync: false
