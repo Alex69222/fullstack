@@ -11,7 +11,7 @@ System_Ext(currencyApi, "Frankfurter", "Курс валютной пары")
 
 Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
   Component(startup, "Инициализация сервера", "index.mjs", "Получает botInfo; подключает контроллер через app.route; задаёт notFound; запускает сервер и регистрирует webhook")
-  Component(configuration, "Конфигурация", "config.mjs", "Экспортирует объект config из process.env; PORT преобразует в число, по умолчанию 3005; остальные значения без подмен")
+  Component(configuration, "Конфигурация", "config.mjs", "Экспортирует config из process.env; PORT преобразует в число, по умолчанию 3005; останавливает запуск при пустых обязательных настройках")
 
   Boundary(presentationLayer, "Presentation", "слой") {
     together {

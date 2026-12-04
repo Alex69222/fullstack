@@ -1,0 +1,105 @@
+@startuml deployment
+!include <C4/C4_Deployment>
+
+LAYOUT_TOP_DOWN()
+
+title Развёртывание бота — Development и Production на Render.com
+
+Boundary(development, "Development — локальная разработка", "окружение") {
+  Deployment_Node(cloudflare, "Cloudflare Tunnel", "Публичный HTTPS-вход") {
+    Container_Ext(devEndpoint, "Адрес туннеля", "Cloudflare Tunnel", "APP_URL локального окружения")
+  }
+
+  Deployment_Node(local, "Компьютер разработчика", "Локальное окружение") {
+    Container(tunnel, "Клиент туннеля", "cloudflared", "pnpm run tunnel")
+
+    Deployment_Node(devRuntime, "Среда выполнения", "Node.js 24") {
+      Container(devBackend, "Бэкенд", "Hono / @hono/node-server", "pnpm start; src/index.mjs")
+    }
+  }
+
+  System_Ext(devTelegram, "Telegram", "Webhook и Bot API")
+  System_Ext(devWeather, "WeatherAPI.com", "Текущая погода")
+  System_Ext(devCurrency, "Frankfurter", "Курсы валют")
+
+  Rel_D(devEndpoint, tunnel, "Передаёт запросы через туннель", "Cloudflare Tunnel")
+  Rel_D(tunnel, devBackend, "Передаёт на config.PORT; по умолчанию 3005", "HTTP / localhost")
+  Rel_D(devBackend, devTelegram, "getMe, setWebhook и sendMessage", "HTTPS / Bot API")
+  Rel_D(devBackend, devWeather, "Текущая погода", "HTTPS / JSON")
+  Rel_D(devBackend, devCurrency, "Курс валютной пары", "HTTPS / JSON")
+  Rel_(devTelegram, devEndpoint, "POST /telegram/webhook", "HTTPS / JSON", "-[norank]->>")
+
+  note right of devBackend
+    Node.js читает .env и .env.local,
+    если они существуют.
+    APP_URL — публичный адрес туннеля.
+    pnpm start включает ""--watch"", ""--inspect""
+    и ""--experimental-network-inspection"".
+  end note
+}
+
+Boundary(production, "Production — деплой на Render.com", "окружение") {
+  Person(developer, "Разработчик", "Изменяет код и отправляет коммиты")
+  System_Ext(repository, "GitHub — fullstack", "Код, render.yaml, package.json и pnpm-lock.yaml")
+
+  Deployment_Node(render, "Render.com", "Облачная платформа") {
+    Deployment_Node(build, "Сборка из GitHub", "Render Build", "pnpm install --frozen-lockfile")
+    Deployment_Node(prodEndpoint, "Публичный HTTPS-вход", "Render", "Адрес из RENDER_EXTERNAL_URL")
+
+    Deployment_Node(webService, "bot-assistant", "Web Service / free / Node.js 24") {
+      Container(prodBackend, "Бэкенд", "Hono / @hono/node-server", "src/index.mjs; запуск по startCommand из render.yaml")
+    }
+
+    note right of prodBackend
+      Команда запуска:
+      ""pnpm exec node""
+      ""--env-file=/etc/secrets/.env src/index.mjs""
+
+      Secret Files: файл .env содержит
+      TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET
+      и WEATHER_API_KEY.
+      APP_URL ссылается на RENDER_EXTERNAL_URL.
+      PORT задаёт Render.
+    end note
+  }
+
+  System_Ext(prodTelegram, "Telegram", "Webhook и Bot API")
+  System_Ext(prodWeather, "WeatherAPI.com", "Текущая погода")
+  System_Ext(prodCurrency, "Frankfurter", "Курсы валют")
+
+  ' Путь от изменения кода до запуска Production.
+  Rel_D(developer, repository, "1. Отправляет коммит в привязанную ветку", "git push")
+  Rel_D(repository, build, "2. Render получает код для деплоя", "Git")
+  Rel_D(build, prodBackend, "3. Запускает приложение после установки зависимостей", "startCommand из render.yaml")
+
+  ' HTTP-взаимодействия работающего Production.
+  Rel_D(prodEndpoint, prodBackend, "Передаёт на PORT; по умолчанию 10000", "HTTP")
+  Rel_D(prodBackend, prodTelegram, "getMe, setWebhook и sendMessage", "HTTPS / Bot API")
+  Rel_D(prodBackend, prodWeather, "Текущая погода", "HTTPS / JSON")
+  Rel_D(prodBackend, prodCurrency, "Курс валютной пары", "HTTPS / JSON")
+  Rel_(prodTelegram, prodEndpoint, "POST /telegram/webhook", "HTTPS / JSON", "-[norank]->>")
+
+  note right of repository
+    Инфраструктура — render.yaml.
+    pnpm 11.9.0 закреплён в package.json.
+    pnpm-lock.yaml фиксирует зависимости.
+    При включённом автодеплое push
+    в привязанную ветку запускает деплой.
+    Ветку и режим автодеплоя задают в Render.
+  end note
+}
+
+Lay_R(development, production)
+
+legend bottom
+  Оба окружения видны на одном изображении.
+  1–3 — процесс деплоя Production из GitHub на Render.com.
+  Остальные стрелки — HTTP-взаимодействия работающего приложения.
+  Внешние сервисы повторены в каждом окружении для читаемости.
+
+  При запуске каждого процесса getMe вызывается до запуска сервера,
+  затем setWebhook регистрирует /telegram/webhook относительно APP_URL.
+  config.mjs читает process.env и отклоняет пустые обязательные настройки.
+  botInfo хранится в памяти процесса и запрашивается заново после перезапуска.
+endlegend
+@enduml

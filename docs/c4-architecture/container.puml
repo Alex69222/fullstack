@@ -21,8 +21,11 @@ Rel(backend, currencyApi, "GET /v2/rate/{from}/{to}", "HTTPS / JSON")
 note right of backend
   Три слоя: Presentation, Application и Adapters.
 
-  Настройки читаются через объект config из config.mjs.
-  config.PORT — число; по умолчанию 3005.
+  Настройки читаются из process.env через config из config.mjs.
+  Пустые обязательные настройки останавливают запуск.
+  config.PORT — число; при отсутствии PORT используется 3005.
+  Развёртывание локально и на Render.com,
+  включая деплой из GitHub, показано в deployment.puml.
 
   telegramAdapter.botInfo содержит результат getMe
   в памяти процесса. username (имя бота) используется для проверки

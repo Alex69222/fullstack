@@ -2,6 +2,8 @@
 
 Бот на Node.js и Hono: приветствует пользователя, конвертирует валюты по курсу Frankfurter API и показывает текущую погоду в городе через WeatherAPI.com. Каждый сценарий выполняется одной командой, без кнопок и пошагового диалога.
 
+Production развёрнут на Render.com как Web Service `bot-assistant`; инфраструктура описана в [render.yaml](render.yaml). Для локальной разработки используется Node.js с публичным туннелем Cloudflare Tunnel.
+
 ## Команды
 
 | Команда | Действие |
@@ -82,7 +84,45 @@
 
 [config.mjs](src/config.mjs) экспортирует объект `config` с ключами `APP_URL`, `PORT`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` и `WEATHER_API_KEY`. Значения читаются из `process.env` при импорте модуля; файлы окружения загружает Node.js. `PORT` преобразуется в число. Для остальных настроек значения по умолчанию не заданы. Приложение обращается к настройкам через `config.<ключ>`.
 
+При пустых обязательных настройках `config.mjs` останавливает запуск с сообщением «Не заданы параметры конфигурации» и списком ключей.
+
 При запуске приложение вызывает `telegramAdapter.getBotInfo()` и сохраняет успешный результат `getMe` в `telegramAdapter.botInfo`. Затем запускает сервер, формирует URL `/telegram/webhook` относительно `APP_URL` и регистрирует его через Telegram Bot API с `TELEGRAM_WEBHOOK_SECRET`. Туннель обслуживает входящие webhook, исходящие запросы к API выполняет Node.js.
+
+## Production на Render.com
+
+[render.yaml](render.yaml) задаёт Render Blueprint с одним Web Service `bot-assistant`, средой выполнения Node.js 24 и тарифом `free`. Версия pnpm закреплена в `package.json`, версии зависимостей — в `pnpm-lock.yaml`.
+
+Render выполняет команды из Blueprint:
+
+```sh
+# Установка зависимостей
+pnpm install --frozen-lockfile
+
+# Запуск приложения
+pnpm exec node --env-file=/etc/secrets/.env src/index.mjs
+```
+
+В настройках сервиса **Environment → Secret Files** размещён файл с именем `.env`. Render предоставляет его по пути `/etc/secrets/.env`; Node.js явно загружает его при запуске. Сам файл и значения секретов хранятся на платформе, отдельно от Git. [Документация Secret Files](https://render.com/docs/configure-environment-variables#secret-files).
+
+| Настройка | Источник в Production |
+| --- | --- |
+| `TELEGRAM_BOT_TOKEN` | `/etc/secrets/.env` |
+| `TELEGRAM_WEBHOOK_SECRET` | `/etc/secrets/.env` |
+| `WEATHER_API_KEY` | `/etc/secrets/.env` |
+| `APP_URL` | Ссылка на `RENDER_EXTERNAL_URL` сервиса в `render.yaml` |
+| `PORT` | Переменная окружения Render; [по умолчанию `10000`](https://render.com/docs/environment-variables#port) |
+
+`sync: false` у секретов в Blueprint обозначает ручной ввод значений при создании сервиса и не подключает Secret Files. В текущем запуске секреты читаются из `.env`. Если одноимённая переменная уже задана в окружении сервиса, Node.js использует её значение вместо значения из файла. [Документация Blueprint](https://render.com/docs/blueprint-spec#prompting-for-secret-values), [загрузка `.env` в Node.js](https://nodejs.org/api/cli.html#--env-filefile).
+
+В Production Telegram отправляет `POST /telegram/webhook` на публичный HTTPS-адрес Render, а платформа передаёт запрос серверу на `PORT`. Исходящие обращения к Telegram Bot API, Frankfurter и WeatherAPI.com выполняет приложение. Получение `botInfo` и регистрация webhook происходят при каждом запуске процесса, как и локально.
+
+Путь деплоя показан стрелками 1–3 в [deployment.puml](docs/c4-architecture/deployment.puml):
+
+1. Разработчик отправляет коммит в GitHub через `git push` в ветку, привязанную к сервису Render.
+2. Render получает код этой ветки и выполняет `pnpm install --frozen-lockfile` по `buildCommand` из `render.yaml`.
+3. После успешной установки Render запускает `pnpm exec node --env-file=/etc/secrets/.env src/index.mjs` по `startCommand`. Приложение получает информацию о боте, запускает сервер и регистрирует webhook на адресе Render.
+
+При включённом автодеплое push в привязанную ветку запускает этот процесс автоматически. Ветку и режим автодеплоя задают в настройках Blueprint и сервиса Render; в `render.yaml` они явно не указаны. [Документация деплоя Render](https://render.com/docs/deploys).
 
 ## Структура проекта
 
@@ -95,6 +135,8 @@ server/
   AGENTS.md
   .agents/skills/use-case-diagrams/SKILL.md
   package.json
+  pnpm-lock.yaml
+  render.yaml
   docs/
     specs/
       01-currency-exchange.md
@@ -103,6 +145,7 @@ server/
       01-currency-exchange.puml
       02-weather.puml
     c4-architecture/
+      deployment.puml
   src/
     index.mjs
     config.mjs
@@ -337,6 +380,8 @@ Application импортирует презентеры из Presentation и о�
 - [Контекст C4](docs/c4-architecture/context.puml).
 - [Контейнеры C4](docs/c4-architecture/container.puml).
 - [Компоненты C4](docs/c4-architecture/component.puml).
-- [Окружение разработки C4](docs/c4-architecture/development.puml).
+- [Развёртывание C4: Development и Production](docs/c4-architecture/deployment.puml).
 
-C4-диаграммы показывают текущие три use case и используемые интеграции с Telegram, Frankfurter и WeatherAPI.com.
+C4-диаграммы показывают текущие три use case и используемые интеграции с Telegram, Frankfurter и WeatherAPI.com. Контекст, контейнеры и компоненты описывают логическую структуру системы; размещение на инфраструктуре показано в `deployment.puml`.
+
+В `deployment.puml` находится один блок `@startuml deployment`: Development и Production видны вместе на одном изображении. Окружения выделены отдельными границами: локальный Node.js с Cloudflare Tunnel и Web Service на Render.com. Стрелки 1–3 показывают процесс деплоя из GitHub, остальные — HTTP-взаимодействия запущенного приложения. Это обзор двух окружений; стандартная [C4 Deployment diagram](https://c4model.com/diagrams/deployment) обычно описывает одно окружение. Имя `deployment.puml` отражает тип представления.
