@@ -16,7 +16,7 @@ Rel(bot, telegram, "Получает информацию о боте, реги�
 Rel(bot, weatherApi, "Получает текущую погоду; API-ключ и lang=ru", "HTTPS / JSON")
 Rel(bot, currencyApi, "Получает курс для расчёта конвертации", "HTTPS / JSON")
 
-Rel(bot, jokeApi, "Получает шутки в safe-mode и список категорий при старте", "HTTPS / JSON")
+Rel(bot, jokeApi, "Получает шутки в safe-mode и список категорий при необходимости", "HTTPS / JSON")
 
 SHOW_LEGEND()
 @enduml

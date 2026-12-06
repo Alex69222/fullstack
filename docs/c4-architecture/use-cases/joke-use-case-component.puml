@@ -11,12 +11,11 @@ System_Ext(telegramBotApi, "Telegram — Bot API", "Доставляет шут�
 System_Ext(jokeApi, "JokeAPI", "Английские шутки single и twopart; без API-ключа")
 
 Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
-  Component(startup, "Инициализация сервера", "index.mjs", "Один раз вызывает getCategories перед запуском сервера")
   Component(configuration, "config", "config.mjs", "Объект настроек; новых ключей для JokeAPI нет")
   Boundary(presentationLayer, "Presentation", "слой") {
     Component(controller, "telegramController", "telegram-controller.mjs", "Проверяет секрет webhook; при неверном секрете возвращает 403")
     Component(dispatcher, "useCaseDispatcher", "use-case-dispatcher.mjs", "Выбирает /joke; передаёт chatId и весь текст после команды как categoryText; в группах проверяет адресата")
-    Component(presenter, "jokePresenter", "utils/joke-presenter.mjs", "Формирует текст шутки, сообщения об ошибках и подсказку формата; добавляет список категорий при отсутствии шуток в категории")
+    Component(presenter, "jokePresenter", "utils/joke-presenter.mjs", "Формирует текст шутки, сообщения об ошибках и подсказку формата; при отсутствии шуток в категории добавляет список доступных категорий, если он получен")
     Component(commandHelp, "commandHelp", "utils/command-help.mjs", "Формат /joke [категория], описание и пример; подсказка ошибки: /joke или /joke <категория>")
   }
   Boundary(applicationLayer, "Application", "слой") {
@@ -24,7 +23,7 @@ Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
     Component(commandCatalog, "commands", "commands.mjs", "commands.joke = /joke")
   }
   Boundary(adaptersLayer, "Adapters", "слой") {
-    Component(jokeClient, "jokeApiClient", "joke-api-client.mjs", "getJoke(category): Any без категории; safe-mode; getCategories() сохраняет массив categories в одноимённом поле в памяти процесса")
+    Component(jokeClient, "jokeApiClient", "joke-api-client.mjs", "getJoke(category): Any без категории; safe-mode; getCategories() сохраняет успешный результат в categories в памяти до перезапуска, при ошибке возвращает error")
     Component(telegramClient, "telegramAdapter", "telegram-adapter.mjs", "sendMessage(chatId, text): отправляет текст и удаляет прежнюю клавиатуру")
   }
 }
@@ -38,8 +37,8 @@ Rel_U(useCase, presenter, "6. joke(body) → текст")
 Rel_D(useCase, telegramClient, "7. sendMessage(chatId, текст)")
 Rel_D(telegramClient, telegramBotApi, "8. POST /sendMessage", "HTTPS / Bot API")
 
-Rel_(startup, jokeClient, "При старте: getCategories() один раз", "-[norank]->>")
-Rel_(jokeClient, jokeApi, "При старте: GET /categories", "HTTPS / JSON", "-[norank]->>")
+Rel_(useCase, jokeClient, "При categoryNotFound без сохранённых categories: getCategories()", "-[norank]->>")
+Rel_(jokeClient, jokeApi, "При необходимости: GET /categories", "HTTPS / JSON", "-[norank]->>")
 
 Rel_(dispatcher, commandCatalog, "Ключ commands.joke в useCaseSelector", "-[norank]->>")
 Rel_R(presenter, commandHelp, "Формат и пример при ошибке")
@@ -50,7 +49,6 @@ Rel_(controller, configuration, "Читает config.TELEGRAM_WEBHOOK_SECRET", "
 Rel_(telegramClient, configuration, "Читает токен и секрет webhook из config", "-[norank]->>")
 
 Lay_D(controller, presenter)
-Lay_D(startup, controller)
 Lay_D(dispatcher, commandHelp)
 Lay_D(presenter, useCase)
 Lay_R(useCase, commandCatalog)
@@ -62,8 +60,10 @@ note left of useCase
   Регистр категории не важен для JokeAPI;
   исходное написание сохраняется для сообщения об ошибке.
 
-  reason: categoryNotFound → categoryNotFound(categoryText, jokeApiClient.categories).
-  Презентер добавляет список категорий через запятую.
+  reason: categoryNotFound → читаем categories из памяти.
+  Если списка нет, вызываем getCategories().
+  Передаём полученный список в categoryNotFound(categoryText, categories).
+  При ошибке загрузки формируем тот же ответ без списка.
   reason: serviceUnavailable → serviceUnavailable().
 end note
 
@@ -75,8 +75,10 @@ note right of jokeClient
   и неожиданный формат → error с reason: serviceUnavailable.
   single: непустой текст joke; twopart: непустые setup и delivery.
 
-  categories хранится в памяти до перезапуска.
-  При обработке /joke список читается без HTTP-запроса.
+  Успешно полученный categories хранится в памяти до перезапуска.
+  При наличии списка повторных запросов категорий нет.
+  Ошибки сети, HTTP, JSON и формата списка возвращаются как error;
+  следующая ситуация categoryNotFound вызывает новую попытку загрузки.
 end note
 
 legend bottom

@@ -11,7 +11,7 @@ System_Ext(currencyApi, "Frankfurter", "Курс валютной пары")
 System_Ext(jokeApi, "JokeAPI", "Безопасные английские шутки; без API-ключа")
 
 Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
-  Component(startup, "Инициализация сервера", "index.mjs", "Получает botInfo и один раз загружает категории JokeAPI в память; подключает контроллер через app.route; задаёт notFound; запускает сервер и регистрирует webhook")
+  Component(startup, "Инициализация сервера", "index.mjs", "Получает botInfo; подключает контроллер через app.route; задаёт notFound; запускает сервер и регистрирует webhook")
   Component(configuration, "Конфигурация", "config.mjs", "Экспортирует config из process.env; PORT преобразует в число, по умолчанию 3005; останавливает запуск при пустых обязательных настройках")
 
   Boundary(presentationLayer, "Presentation", "слой") {
@@ -25,7 +25,7 @@ Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
       Component(startPresenter, "Презентер приветствия", "utils/start-presenter.mjs", "Приветствие с именем или без имени, конвертация, погода и шутки; примеры трёх команд")
       Component(convertPresenter, "Презентер конвертации", "utils/convert-currency-presenter.mjs", "Ошибки ввода и сервиса, результат конвертации с курсом и датой; до четырёх дробных знаков суммы")
       Component(weatherPresenter, "Презентер погоды", "utils/weather-presenter.mjs", "Город, страна, описание, температура, ветер, влажность и осадки; дата и время отдельно; ошибки запроса и сервиса")
-      Component(jokePresenter, "Презентер шутки", "utils/joke-presenter.mjs", "Формирует текст шутки, сообщения об ошибках и подсказку формата; добавляет список категорий при отсутствии шуток в категории")
+      Component(jokePresenter, "Презентер шутки", "utils/joke-presenter.mjs", "Формирует текст шутки, сообщения об ошибках и подсказку формата; при отсутствии шуток в категории добавляет список доступных категорий, если он получен")
       Component(weatherMessages, "Эмодзи погоды", "utils/weather-message-presenter.mjs", "Сопоставляет 60 кодов WeatherAPI с эмодзи")
       Component(commandHelp, "Справка команд", "utils/command-help.mjs", "commandHelp и formatCommandHelp: формат, описание и пример /convert, /weather и /joke")
     }
@@ -43,7 +43,7 @@ Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
     Component(telegramClient, "Telegram Adapter", "telegram-adapter.mjs", "getBotInfo сохраняет botInfo; setWebhook регистрирует webhook; sendMessage отправляет текст и удаляет прежнюю клавиатуру")
     Component(weatherClient, "Weather API Client", "weather-api-client.mjs", "getForecast(city): key из config.WEATHER_API_KEY, q и lang=ru; результат либо error с reason: cityNotFound или serviceUnavailable")
     Component(currencyClient, "Frankfurter API Client", "frankfurter-api-client.mjs", "getRate(from, to): курс либо error с reason: invalidCurrency или serviceUnavailable")
-    Component(jokeClient, "Joke API Client", "joke-api-client.mjs", "getJoke(category): Any без категории; safe-mode; проверка HTTP, error и полей single / twopart; error с reason: categoryNotFound или serviceUnavailable; getCategories сохраняет categories в памяти до перезапуска")
+    Component(jokeClient, "Joke API Client", "joke-api-client.mjs", "getJoke(category): Any без категории; safe-mode; проверка HTTP, error и полей single / twopart; error с reason: categoryNotFound или serviceUnavailable; getCategories сохраняет успешный результат в categories до перезапуска, при ошибке возвращает error")
   }
 }
 
@@ -86,7 +86,6 @@ Rel_(controller, configuration, "Читает config.TELEGRAM_WEBHOOK_SECRET", "
 Rel_(telegramClient, configuration, "Читает config.TELEGRAM_BOT_TOKEN и config.TELEGRAM_WEBHOOK_SECRET", "-[norank]->>")
 Rel_(weatherClient, configuration, "Читает config.WEATHER_API_KEY", "-[norank]->>")
 Rel_(startup, telegramClient, "Получает botInfo и регистрирует webhook", "-[norank]->>")
-Rel_(startup, jokeClient, "Один раз вызывает getCategories перед запуском сервера", "-[norank]->>")
 Rel_D(startup, controller, "Подключает через app.route('/telegram', telegramController)")
 Rel_(controller, dispatcher, "Передаёт Update без await; перехватывает отклонение Promise", "-[norank]->>")
 Rel_(dispatcher, commandCatalog, "Использует команды для useCaseSelector и справки", "-[norank]->>")
@@ -108,8 +107,8 @@ Rel_(weatherUseCase, weatherClient, "Получает погоду через ge
 Rel_(weatherUseCase, weatherPresenter, "Формирует результат или ошибку", "-[norank]->>")
 Rel_(weatherUseCase, telegramClient, "Отправляет текст", "-[norank]->>")
 
-Rel_(jokeUseCase, jokeClient, "Получает шутку через getJoke; при ошибке категории читает categories из памяти", "-[norank]->>")
-Rel_(jokeUseCase, jokePresenter, "Формирует шутку или ошибку; при ошибке категории передаёт categories", "-[norank]->>")
+Rel_(jokeUseCase, jokeClient, "Получает шутку через getJoke; при отсутствии шуток в категории читает categories либо вызывает getCategories", "-[norank]->>")
+Rel_(jokeUseCase, jokePresenter, "Формирует шутку или ошибку; при отсутствии шуток в категории передаёт доступный список либо формирует ответ без него", "-[norank]->>")
 Rel_(jokeUseCase, telegramClient, "Отправляет текст", "-[norank]->>")
 
 Rel_(startPresenter, commandHelp, "Получает примеры команд", "-[norank]->>")
@@ -128,7 +127,7 @@ Rel_(telegramClient, telegram, "getMe, setWebhook и sendMessage", "HTTPS / Bot 
 Rel_(weatherClient, weatherApi, "GET /v1/current.json", "HTTPS / JSON", "-[norank]->>")
 Rel_(currencyClient, currencyApi, "GET /v2/rate/{from}/{to}", "HTTPS / JSON", "-[norank]->>")
 
-Rel_(jokeClient, jokeApi, "GET /joke/{категория}?safe-mode; GET /categories при старте", "HTTPS / JSON", "-[norank]->>")
+Rel_(jokeClient, jokeApi, "GET /joke/{категория}?safe-mode; GET /categories при необходимости", "HTTPS / JSON", "-[norank]->>")
 
 note bottom of applicationLayer
   Целевые зависимости после добавления /joke:
@@ -137,6 +136,9 @@ note bottom of applicationLayer
   Параметры /convert, /weather и /joke выделяются в Presentation.
   В Application isValid проверяет их и отправляет ошибки;
   для конвертации также возвращает подготовленные значения.
+  При ошибке загрузки категорий jokeUseCase отправляет ответ без списка.
+  Следующее отсутствие шуток в категории вызывает новую попытку загрузки,
+  пока список не будет успешно получен и сохранён.
 end note
 
 SHOW_LEGEND()

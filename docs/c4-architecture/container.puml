@@ -19,7 +19,7 @@ Rel(backend, telegram, "getMe, setWebhook и sendMessage", "HTTPS / Bot API")
 Rel(backend, weatherApi, "GET /v1/current.json: key, q и lang=ru", "HTTPS / JSON")
 Rel(backend, currencyApi, "GET /v2/rate/{from}/{to}", "HTTPS / JSON")
 
-Rel(backend, jokeApi, "GET /joke/{категория}?safe-mode; GET /categories при старте", "HTTPS / JSON")
+Rel(backend, jokeApi, "GET /joke/{категория}?safe-mode; GET /categories при необходимости", "HTTPS / JSON")
 
 note right of backend
   Три слоя: Presentation, Application и Adapters.
@@ -43,10 +43,11 @@ note right of backend
   при ошибках; use case выбирают текст ответа.
   jokeApiClient различает отсутствие шуток и сбой сервиса,
   проверяет формат single / twopart. Новых настроек нет.
-  При старте getCategories один раз загружает список категорий
-  в jokeApiClient.categories в памяти процесса.
-  Он показывается только в ответе об отсутствии шуток в категории.
-  При обработке команд список повторно не запрашивается.
+  При отсутствии шуток в указанной категории jokeUseCase
+  использует jokeApiClient.categories из памяти либо вызывает getCategories.
+  Успешный результат сохраняется в памяти до перезапуска.
+  После ошибки загрузки ответ отправляется без списка;
+  следующая такая ситуация вызывает новую попытку загрузки.
 end note
 
 SHOW_LEGEND()
