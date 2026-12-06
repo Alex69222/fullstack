@@ -213,11 +213,11 @@ Application импортирует презентеры из Presentation и о�
 
 | Команда | Вызов use case |
 | --- | --- |
-| `/start` | `startUseCase.execute(body)` |
+| `/start` | `startUseCase.execute({ chatId, userFirstName })` |
 | `/convert` | `convertCurrencyUseCase.execute({ chatId, amountText, sourceCurrencyText, targetCurrencyText })` |
 | `/weather` | `weatherUseCase.execute({ chatId, city })` |
 
-Для `/convert` обработчик выделяет три слова после команды: сумму, исходную и целевую валюты. Для `/weather` берёт весь текст после команды, объединяя слова названия города одиночными пробелами. `/start` по-прежнему получает `body` и извлекает данные пользователя внутри use case.
+Для `/convert` обработчик выделяет три слова после команды: сумму, исходную и целевую валюты. Для `/weather` берёт весь текст после команды, объединяя слова названия города одиночными пробелами. Для `/start` выделяет `chatId` и имя пользователя и передаёт их в use case как `{ chatId, userFirstName }`.
 
 ### Презентеры
 
@@ -236,7 +236,7 @@ Application импортирует презентеры из Presentation и о�
 
 ### Приветствие
 
-`startUseCase.execute(body)` извлекает `chatId` и `first_name`, вызывает `startPresenter.start(userFirstName, Object.values(commands))` и отправляет результат через Telegram-адаптер.
+`startUseCase.execute({ chatId, userFirstName })` вызывает `startPresenter.start(userFirstName, Object.values(commands))` и отправляет результат через Telegram-адаптер. Параметры из Telegram Update выделяет диспетчер.
 
 Пример:
 

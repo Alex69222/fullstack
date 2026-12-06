@@ -31,7 +31,7 @@ Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
 
   Boundary(applicationLayer, "Application", "слой") {
     Component(commandCatalog, "Команды", "commands.mjs", "start: /start; convert: /convert; weather: /weather")
-    Component(startUseCase, "Приветствие / startUseCase", "use-cases/start-use-case.mjs", "execute(body) извлекает chatId и имя; отправляет приветствие")
+    Component(startUseCase, "Приветствие / startUseCase", "use-cases/start-use-case.mjs", "execute({ chatId, userFirstName }) формирует и отправляет приветствие")
     Component(convertUseCase, "Конвертация / convertCurrencyUseCase", "use-cases/convert-currency-use-case.mjs", "execute(params) вызывает isValid; получает подготовленные сумму и валюты либо null; при успехе получает курс, считает и отправляет результат")
     Component(weatherUseCase, "Погода / weatherUseCase", "use-cases/weather-use-case.mjs", "execute({ chatId, city }) вызывает isValid; при успехе получает и отправляет погоду; при ошибке проверки завершает выполнение")
   }

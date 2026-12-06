@@ -13,12 +13,12 @@ Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
   Component(configuration, "config", "config.mjs", "Объект настроек из переменных окружения")
   Boundary(presentationLayer, "Presentation", "слой") {
     Component(controller, "telegramController", "telegram-controller.mjs", "Проверяет секрет webhook; при неверном секрете возвращает 403")
-    Component(dispatcher, "useCaseDispatcher", "use-case-dispatcher.mjs", "Выбирает обработчик /start; в группах проверяет адресата по botInfo.username")
+    Component(dispatcher, "useCaseDispatcher", "use-case-dispatcher.mjs", "Выбирает обработчик /start; выделяет chatId и userFirstName; в группах проверяет адресата по botInfo.username")
     Component(presenter, "startPresenter", "utils/start-presenter.mjs", "Приветствие с именем или без имени и справка по командам")
     Component(commandHelp, "commandHelp / formatCommandHelp", "utils/command-help.mjs", "Форматы и примеры /convert и /weather; /start в справку не входит")
   }
   Boundary(applicationLayer, "Application", "слой") {
-    Component(useCase, "startUseCase", "start-use-case.mjs", "execute(body): извлекает chatId и first_name; формирует и отправляет приветствие")
+    Component(useCase, "startUseCase", "start-use-case.mjs", "execute({ chatId, userFirstName }): формирует и отправляет приветствие")
     Component(commandCatalog, "commands", "commands.mjs", "Команды /start, /convert и /weather")
   }
   Boundary(adaptersLayer, "Adapters", "слой") {
@@ -29,8 +29,8 @@ Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
 ' Слои расположены сверху вниз: Presentation, Application, Adapters.
 Rel_D(telegramWebhook, controller, "1. POST /telegram/webhook", "HTTPS / JSON")
 Rel_R(controller, dispatcher, "2. useCaseDispatcher(body), без await")
-Rel_D(dispatcher, useCase, "3. execute(body)")
-Rel_U(useCase, presenter, "4. start(first_name, Object.values(commands)) → текст")
+Rel_D(dispatcher, useCase, "3. execute({ chatId, userFirstName })")
+Rel_U(useCase, presenter, "4. start(userFirstName, Object.values(commands)) → текст")
 Rel_D(useCase, telegramClient, "5. sendMessage(chatId, текст)")
 Rel_D(telegramClient, telegramBotApi, "6. POST /sendMessage", "HTTPS / Bot API")
 

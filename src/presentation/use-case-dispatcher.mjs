@@ -6,7 +6,17 @@ import { weatherUseCase } from '../application/use-cases/weather-use-case.mjs';
 import { botMessagesPresenter } from './utils/bot-messages-presenter.mjs';
 
 const useCaseSelector = new Map([
-  [commands.start, (body) => startUseCase.execute(body)],
+  [
+    commands.start,
+    (body) => {
+      const params = {
+        chatId: body.message.chat?.id,
+        userFirstName: body.message.from?.first_name,
+      };
+
+      return startUseCase.execute(params);
+    },
+  ],
   [
     commands.convert,
     (body) => {
