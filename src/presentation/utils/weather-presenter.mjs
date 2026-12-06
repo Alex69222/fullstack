@@ -14,7 +14,7 @@ export const weatherPresenter = {
   },
 
   serviceUnavailable() {
-    return 'Погодный сервис временно недоступен. Попробуйте позже.';
+    return '⚠️ Погодный сервис временно недоступен. Попробуйте позже.';
   },
 
   weather({ current, location }) {
