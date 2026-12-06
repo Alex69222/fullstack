@@ -14,12 +14,12 @@ Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
   Boundary(presentationLayer, "Presentation", "слой") {
     Component(controller, "telegramController", "telegram-controller.mjs", "Проверяет секрет webhook; при неверном секрете возвращает 403")
     Component(dispatcher, "useCaseDispatcher", "use-case-dispatcher.mjs", "Выбирает обработчик /start; выделяет chatId и userFirstName; в группах проверяет адресата по botInfo.username")
-    Component(presenter, "startPresenter", "utils/start-presenter.mjs", "Приветствие с именем или без имени; конвертация, погода и шутки; примеры трёх команд")
-    Component(commandHelp, "commandHelp", "utils/command-help.mjs", "Примеры /convert, /weather и /joke; /start повторно не предлагается")
+    Component(presenter, "startPresenter", "utils/start-presenter.mjs", "Приветствие с именем или без имени; конвертация, погода, шутки и фото собак; примеры четырёх команд")
+    Component(commandHelp, "commandHelp", "utils/command-help.mjs", "Примеры /convert, /weather, /joke и /dog; /start повторно не предлагается")
   }
   Boundary(applicationLayer, "Application", "слой") {
     Component(useCase, "startUseCase", "start-use-case.mjs", "execute({ chatId, userFirstName }): формирует и отправляет приветствие")
-    Component(commandCatalog, "commands", "commands.mjs", "Команды /start, /convert, /weather и /joke")
+    Component(commandCatalog, "commands", "commands.mjs", "Команды /start, /convert, /weather, /joke и /dog")
   }
   Boundary(adaptersLayer, "Adapters", "слой") {
     Component(telegramClient, "telegramAdapter", "telegram-adapter.mjs", "sendMessage(chatId, text): отправляет текст и удаляет прежнюю клавиатуру")

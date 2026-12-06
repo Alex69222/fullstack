@@ -23,12 +23,15 @@ Boundary(development, "Development — локальная разработка",
   System_Ext(devCurrency, "Frankfurter", "Курсы валют")
   System_Ext(devJoke, "JokeAPI", "Безопасные английские шутки; без ключа")
 
+  System_Ext(devDog, "Dog CEO API", "Случайные фото собак; без ключа")
+
   Rel_D(devEndpoint, tunnel, "Передаёт запросы через туннель", "Cloudflare Tunnel")
   Rel_D(tunnel, devBackend, "Передаёт на config.PORT; по умолчанию 3005", "HTTP / localhost")
-  Rel_D(devBackend, devTelegram, "getMe, setWebhook и sendMessage", "HTTPS / Bot API")
+  Rel_D(devBackend, devTelegram, "getMe, setWebhook, sendMessage и sendPhoto", "HTTPS / Bot API")
   Rel_D(devBackend, devWeather, "Текущая погода", "HTTPS / JSON")
   Rel_D(devBackend, devCurrency, "Курс валютной пары", "HTTPS / JSON")
   Rel_D(devBackend, devJoke, "GET /joke/{категория}?safe-mode; GET /categories при необходимости", "HTTPS / JSON")
+  Rel_D(devBackend, devDog, "GET /breeds/image/random", "HTTPS / JSON")
   Rel_(devTelegram, devEndpoint, "POST /telegram/webhook", "HTTPS / JSON", "-[norank]->>")
 
   note right of devBackend
@@ -70,6 +73,8 @@ Boundary(production, "Production — деплой на Render.com", "окруж�
   System_Ext(prodCurrency, "Frankfurter", "Курсы валют")
   System_Ext(prodJoke, "JokeAPI", "Безопасные английские шутки; без ключа")
 
+  System_Ext(prodDog, "Dog CEO API", "Случайные фото собак; без ключа")
+
   ' Путь от изменения кода до запуска Production.
   Rel_D(developer, repository, "1. Отправляет коммит в привязанную ветку", "git push")
   Rel_D(repository, build, "2. Render получает код для деплоя", "Git")
@@ -77,10 +82,11 @@ Boundary(production, "Production — деплой на Render.com", "окруж�
 
   ' HTTP-взаимодействия работающего Production.
   Rel_D(prodEndpoint, prodBackend, "Передаёт на PORT; по умолчанию 10000", "HTTP")
-  Rel_D(prodBackend, prodTelegram, "getMe, setWebhook и sendMessage", "HTTPS / Bot API")
+  Rel_D(prodBackend, prodTelegram, "getMe, setWebhook, sendMessage и sendPhoto", "HTTPS / Bot API")
   Rel_D(prodBackend, prodWeather, "Текущая погода", "HTTPS / JSON")
   Rel_D(prodBackend, prodCurrency, "Курс валютной пары", "HTTPS / JSON")
   Rel_D(prodBackend, prodJoke, "GET /joke/{категория}?safe-mode; GET /categories при необходимости", "HTTPS / JSON")
+  Rel_D(prodBackend, prodDog, "GET /breeds/image/random", "HTTPS / JSON")
   Rel_(prodTelegram, prodEndpoint, "POST /telegram/webhook", "HTTPS / JSON", "-[norank]->>")
 
   note right of repository
@@ -96,6 +102,8 @@ Boundary(production, "Production — деплой на Render.com", "окруж�
 Lay_R(development, production)
 
 legend bottom
+  В обоих окружениях sendPhoto передаёт Telegram адрес фото из Dog CEO.
+  Новые переменные окружения не требуются.
   Оба окружения видны на одном изображении.
   1–3 — процесс деплоя Production из GitHub на Render.com.
   Остальные стрелки — HTTP-взаимодействия работающего приложения.

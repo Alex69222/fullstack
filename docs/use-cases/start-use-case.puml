@@ -1,6 +1,6 @@
 @startuml start_use_case
 title Приветствие — пользовательский сценарий
-caption По спецификации docs/specs/03-joke.md, FR-3
+caption По спецификации docs/specs/04-dog.md, FR-3
 
 hide footbox
 skinparam maxMessageSize 550
@@ -18,9 +18,9 @@ end note
 
 User -> System: /start
 alt Имя пользователя есть
-  System --> User: 👋 Привет, Аня! Я умею конвертировать валюты, показывать погоду и шутить.\nПопробуй, например:\n/convert 100 USD EUR\n/weather Минск\n/joke programming
+  System --> User: 👋 Привет, Аня! Я умею конвертировать валюты, показывать погоду, шутить и присылать фото собак.\nПопробуй, например:\n/convert 100 USD EUR\n/weather Минск\n/joke programming\n/dog
 else Имени нет
-  System --> User: 👋 Привет! Я умею конвертировать валюты, показывать погоду и шутить.\nПопробуй, например:\n/convert 100 USD EUR\n/weather Минск\n/joke programming
+  System --> User: 👋 Привет! Я умею конвертировать валюты, показывать погоду, шутить и присылать фото собак.\nПопробуй, например:\n/convert 100 USD EUR\n/weather Минск\n/joke programming\n/dog
 end
 
 @enduml

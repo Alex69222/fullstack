@@ -1,6 +1,6 @@
 @startuml default_use_case
 title Ответ по умолчанию — пользовательский сценарий
-caption По спецификации docs/specs/03-joke.md, FR-4
+caption По спецификации docs/specs/04-dog.md, FR-4
 
 hide footbox
 skinparam maxMessageSize 550
@@ -16,7 +16,7 @@ note over User, System
 end note
 
 User -> System: Обычный текст («привет»), неизвестная команда (/foo)\nили сообщение без текста (стикер, фото)
-System --> User: Рад буду помочь, выбери команду:\n/convert <сумма> <из валюты> <в валюту> — конвертация, например /convert 100 USD EUR\n/weather <город> — погода сейчас, например /weather Минск\n/joke [категория] — шутка, например /joke programming
+System --> User: Рад буду помочь, выбери команду:\n/convert <сумма> <из валюты> <в валюту> — конвертация, например /convert 100 USD EUR\n/weather <город> — погода сейчас, например /weather Минск\n/joke [категория] — шутка, например /joke programming\n/dog — случайное фото собаки
 
 note over System
   /start повторно не предлагается.

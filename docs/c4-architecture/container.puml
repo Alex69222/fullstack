@@ -3,23 +3,24 @@
 
 title Контейнеры — Бот
 
-Person(user, "Пользователь", "Конвертирует валюты, запрашивает погоду и шутки")
+Person(user, "Пользователь", "Конвертирует валюты, запрашивает погоду, шутки и фото собак")
 System_Ext(telegram, "Telegram", "Доставляет обновления и предоставляет Bot API")
 System_Ext(weatherApi, "WeatherAPI.com", "Предоставляет текущую погоду по названию города")
 System_Ext(currencyApi, "Frankfurter", "Предоставляет курс валютной пары")
-System_Ext(jokeApi, "JokeAPI", "Безопасные шутки из любой или указанной категории; без API-ключа")
+System_Ext(jokeApi, "JokeAPI", "Безопасные английские шутки; без API-ключа")
+System_Ext(dogApi, "Dog CEO API", "Случайные фото собак; без API-ключа")
 
 System_Boundary(bot, "Бот") {
-  Container(backend, "Бэкенд", "Node.js / Hono / JavaScript ES-модули", "Принимает webhook; выполняет startUseCase, convertCurrencyUseCase, weatherUseCase и jokeUseCase; отправляет текстовые ответы")
+  Container(backend, "Бэкенд", "Node.js / Hono / JavaScript ES-модули", "Приветствие, конвертация валют, погода, шутки и фото собак; ответы текстом и фотографиями")
 }
 
-Rel(user, telegram, "Отправляет /start, /convert, /weather и /joke с параметрами")
+Rel(user, telegram, "Отправляет /start, /convert, /weather, /joke и /dog")
 Rel(telegram, backend, "Доставляет обновления: POST /telegram/webhook", "HTTPS / JSON")
-Rel(backend, telegram, "getMe, setWebhook и sendMessage", "HTTPS / Bot API")
-Rel(backend, weatherApi, "GET /v1/current.json: key, q и lang=ru", "HTTPS / JSON")
-Rel(backend, currencyApi, "GET /v2/rate/{from}/{to}", "HTTPS / JSON")
-
-Rel(backend, jokeApi, "GET /joke/{категория}?safe-mode; GET /categories при необходимости", "HTTPS / JSON")
+Rel(backend, telegram, "Все use case: ответы через telegramAdapter; также данные бота и регистрация webhook", "HTTPS / Bot API")
+Rel(backend, weatherApi, "Погода: weatherUseCase через weatherApiClient", "HTTPS / JSON")
+Rel(backend, currencyApi, "Конвертация: convertCurrencyUseCase через frankfurterApiClient", "HTTPS / JSON")
+Rel(backend, jokeApi, "Шутки: jokeUseCase через jokeApiClient", "HTTPS / JSON")
+Rel(backend, dogApi, "Фото собак: dogUseCase через dogApiClient", "HTTPS / JSON")
 
 note right of backend
   Три слоя: Presentation, Application и Adapters.
@@ -27,27 +28,8 @@ note right of backend
   Настройки читаются из process.env через config из config.mjs.
   Пустые обязательные настройки останавливают запуск.
   config.PORT — число; при отсутствии PORT используется 3005.
-  Развёртывание локально и на Render.com,
-  включая деплой из GitHub, показано в deployment.puml.
 
-  telegramAdapter.botInfo содержит результат getMe
-  в памяти процесса. username (имя бота) используется для проверки
-  обращений к боту в группах и супергруппах.
-
-  Обновления без нового message игнорируются.
-  В личном чате неизвестный ввод получает справку.
-  В группах обрабатываются только обращения
-  с собственным @username (имя бота) в первом слове.
-
-  Адаптеры погоды, валют и шуток возвращают error и reason
-  при ошибках; use case выбирают текст ответа.
-  jokeApiClient различает отсутствие шуток и сбой сервиса.
-  Успешный ответ возвращается как есть. Новых настроек нет.
-  При отсутствии шуток в указанной категории jokeUseCase
-  использует jokeApiClient.categories из памяти либо вызывает getCategories.
-  Успешный результат сохраняется в памяти до перезапуска.
-  После ошибки загрузки ответ отправляется без списка;
-  следующая такая ситуация вызывает новую попытку загрузки.
+  Локальное окружение и Render.com: deployment.puml.
 end note
 
 SHOW_LEGEND()

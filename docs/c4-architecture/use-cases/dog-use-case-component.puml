@@ -1,0 +1,79 @@
+@startuml dog_components
+!include <C4/C4_Component>
+
+LAYOUT_TOP_DOWN()
+
+title Компоненты сценария /dog — случайное фото собаки
+caption Целевой дизайн по docs/specs/04-dog.md; номера обозначают успешный сценарий.
+
+System_Ext(telegramWebhook, "Telegram — webhook", "Входящее сообщение /dog; слова после команды игнорируются")
+System_Ext(telegramBotApi, "Telegram — Bot API", "Доставляет фото без подписи или текст ошибки")
+System_Ext(dogApi, "Dog CEO API", "Адрес случайного фото собаки; без API-ключа")
+
+Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
+  Component(configuration, "config", "config.mjs", "Существующие настройки; новых ключей для Dog CEO нет")
+  Boundary(presentationLayer, "Presentation", "слой") {
+    Component(controller, "telegramController", "telegram-controller.mjs", "Проверяет секрет webhook; при неверном секрете возвращает 403")
+    Component(dispatcher, "useCaseDispatcher", "use-case-dispatcher.mjs", "Выбирает /dog; передаёт только chatId; сохраняет правила регистра, пробелов и адресата в группах")
+    Component(presenter, "dogPresenter", "utils/dog-presenter.mjs", "serviceUnavailable(): ошибка Dog CEO; photoSendFailed(): ошибка отправки фото")
+  }
+  Boundary(applicationLayer, "Application", "слой") {
+    Component(useCase, "dogUseCase", "dog-use-case.mjs", "execute({ chatId }): получает адрес фото, отправляет фото в тот же чат; при ошибке отправляет соответствующий текст")
+    Component(commandCatalog, "commands", "commands.mjs", "commands.dog = /dog; одна регистрация обработчика в useCaseSelector")
+  }
+  Boundary(adaptersLayer, "Adapters", "слой") {
+    Component(dogClient, "dogApiClient", "dog-api-client.mjs", "getRandomImage(): новый запрос при каждом вызове; возвращает URL либо error с reason: serviceUnavailable")
+    Component(telegramClient, "telegramAdapter", "telegram-adapter.mjs", "sendPhoto(chatId, photoUrl): отправляет фото по URL; возвращает результат либо error с reason: photoSendFailed. sendMessage отправляет текст ошибки")
+  }
+}
+
+Rel_D(telegramWebhook, controller, "1. POST /telegram/webhook", "HTTPS / JSON")
+Rel_R(controller, dispatcher, "2. useCaseDispatcher(body), без await")
+Rel_D(dispatcher, useCase, "3. execute({ chatId })")
+Rel_D(useCase, dogClient, "4. getRandomImage() → URL")
+Rel_D(dogClient, dogApi, "5. GET /breeds/image/random", "HTTPS / JSON")
+Rel_D(useCase, telegramClient, "6. sendPhoto(chatId, photoUrl); при сбое — sendMessage")
+Rel_D(telegramClient, telegramBotApi, "7. POST /sendPhoto; при сбое — /sendMessage", "HTTPS / Bot API")
+
+Rel_U(useCase, presenter, "При сбое: serviceUnavailable() или photoSendFailed() → текст")
+Rel_(dispatcher, commandCatalog, "Ключ commands.dog в useCaseSelector", "-[norank]->>")
+Rel_(dispatcher, telegramClient, "Читает botInfo.username в группах", "-[norank]->>")
+Rel_(controller, configuration, "Читает config.TELEGRAM_WEBHOOK_SECRET", "-[norank]->>")
+Rel_(telegramClient, configuration, "Читает токен и секрет webhook из config", "-[norank]->>")
+
+Lay_D(controller, presenter)
+Lay_D(presenter, useCase)
+Lay_R(useCase, commandCatalog)
+Lay_R(dogClient, telegramClient)
+
+note left of useCase
+  Ошибка Dog CEO: serviceUnavailable() → sendMessage;
+  отправка фото не вызывается.
+  Ошибка sendPhoto: photoSendFailed() → sendMessage.
+  Успех: одно фото в том же чате, без подписи.
+  Тексты ошибок соответствуют FR-2 спецификации.
+end note
+
+note right of dogClient
+  Проверяет успешный HTTP-статус, чтение JSON,
+  status = success и непустой адрес в message.
+  Ошибки сети, HTTP, JSON и формата ответа
+  возвращает как error с reason: serviceUnavailable.
+end note
+
+note right of telegramClient
+  sendPhoto проверяет HTTP-статус и body.ok.
+  Ошибки сети, HTTP, JSON и отклонение Telegram
+  возвращает как error с reason: photoSendFailed.
+  Проверка результата нужна, чтобы use case
+  мог отправить предусмотренный текст ошибки.
+end note
+
+legend bottom
+  Используются существующие dogApiClient, dogPresenter и sendPhoto.
+  Новый dogUseCase связывает получение фото и отправку.
+  Тексты находятся в Presentation, HTTP — в Adapters.
+  Application вызывает презентер из Presentation по принятому исключению.
+  Примеры /dog добавляются в commandHelp и приветствие startPresenter.
+endlegend
+@enduml
