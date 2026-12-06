@@ -507,3 +507,9 @@ Application импортирует презентеры из Presentation и о�
 C4-диаграммы показывают текущие шесть use case и используемые интеграции с Telegram, Frankfurter, WeatherAPI.com, JokeAPI, Dog CEO API и Useless Facts API. Контекст, контейнеры и компоненты описывают логическую структуру системы; размещение на инфраструктуре показано в `deployment.puml`.
 
 В `deployment.puml` находится один блок `@startuml deployment`: Development и Production видны вместе на одном изображении. Окружения выделены отдельными границами: локальный Node.js с Cloudflare Tunnel и Web Service на Render.com. Стрелки 1–3 показывают процесс деплоя из GitHub, остальные — HTTP-взаимодействия запущенного приложения. Это обзор двух окружений; стандартная [C4 Deployment diagram](https://c4model.com/diagrams/deployment) обычно описывает одно окружение. Имя `deployment.puml` отражает тип представления.
+
+## Пример работы
+
+`/joke` присылает случайную шутку, `/joke programming` — шутку о программировании, `/dog` — фото собаки.
+
+![Пример диалога с командами /joke, /joke programming и /dog](screenshots/joke-and-dog-demo.png)
