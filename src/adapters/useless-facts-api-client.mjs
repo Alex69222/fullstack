@@ -4,15 +4,15 @@ export const uselessFactsApiClient = {
   async getRandomFact() {
     try {
       const response = await fetch(`${this.baseUrl}/random`);
+      const body = await response.json();
 
       if (!response.ok) {
-        throw new Error(`Ошибка HTTP: ${response.status}`);
+        throw body;
       }
 
-      const { text } = await response.json();
-      return text;
+      return body.text;
     } catch {
-      return { error: true };
+      return { error: true, reason: 'serviceUnavailable' };
     }
   },
 };

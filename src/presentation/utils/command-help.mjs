@@ -19,12 +19,18 @@ export const commandHelp = new Map([
   [commands.dog, {
     format: commands.dog,
     description: 'случайное фото собаки',
-    example: commands.dog,
+  }],
+  [commands.fact, {
+    format: commands.fact,
+    description: 'случайный факт',
   }],
 ]);
 
 export const formatCommandHelp = (commands) => commands
   .map((command) => commandHelp.get(command))
   .filter(Boolean)
-  .map(({ format, description, example }) => `${format} — ${description}.\nНапример: ${example}`)
+  .map(({ format, description, example }) => {
+    const text = `${format} — ${description}.`;
+    return example ? `${text}\nНапример: ${example}` : text;
+  })
   .join('\n\n');

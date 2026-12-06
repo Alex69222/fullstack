@@ -6,9 +6,9 @@ export const startPresenter = {
     const examples = commands
       .map((command) => commandHelp.get(command))
       .filter(Boolean)
-      .map(({ example }) => example)
+      .map(({ example, format }) => example ?? format)
       .join('\n');
 
-    return `${greeting} Я умею конвертировать валюты, показывать погоду, шутить и присылать фото собак.\nПопробуй, например:\n${examples}`;
+    return `${greeting} Я умею конвертировать валюты, показывать погоду, шутить, присылать фото собак и случайные факты.\nПопробуй, например:\n${examples}`;
   },
 };
