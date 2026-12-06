@@ -1,5 +1,7 @@
 # Telegram-бот
 
+Бот в Telegram: [@bussines_assistent_bot](https://t.me/bussines_assistent_bot).
+
 Бот на Node.js и Hono: приветствует пользователя, конвертирует валюты по курсу Frankfurter API, показывает текущую погоду через WeatherAPI.com, присылает случайные шутки через JokeAPI, фото собак через Dog CEO API и случайные факты через Useless Facts API. Каждый сценарий выполняется одной командой, без кнопок и пошагового диалога.
 
 Production развёрнут на Render.com как Web Service `bot-assistant`; инфраструктура описана в [render.yaml](render.yaml). Для локальной разработки используется Node.js с публичным туннелем Cloudflare Tunnel.
