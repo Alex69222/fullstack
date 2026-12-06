@@ -4,15 +4,15 @@ export const dogApiClient = {
   async getRandomImage() {
     try {
       const response = await fetch(`${this.baseUrl}/breeds/image/random`);
+      const body = await response.json();
 
-      if (!response.ok) {
-        throw new Error(`Ошибка HTTP: ${response.status}`);
+      if (!response.ok || body.status !== 'success') {
+        throw body;
       }
 
-      const { message } = await response.json();
-      return message;
+      return body.message;
     } catch {
-      return { error: true };
+      return { error: true, reason: 'serviceUnavailable' };
     }
   },
 };

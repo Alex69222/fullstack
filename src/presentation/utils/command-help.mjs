@@ -16,6 +16,11 @@ export const commandHelp = new Map([
     description: 'шутка',
     example: `${commands.joke} programming`,
   }],
+  [commands.dog, {
+    format: commands.dog,
+    description: 'случайное фото собаки',
+    example: commands.dog,
+  }],
 ]);
 
 export const formatCommandHelp = (commands) => commands

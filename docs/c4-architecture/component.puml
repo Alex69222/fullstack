@@ -48,7 +48,7 @@ Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
     Component(telegramClient, "Telegram Adapter", "telegram-adapter.mjs", "getBotInfo сохраняет botInfo; setWebhook регистрирует webhook; sendMessage отправляет текст и удаляет прежнюю клавиатуру; sendPhoto отправляет фото по URL и возвращает ошибку при сбое")
     Component(weatherClient, "Weather API Client", "weather-api-client.mjs", "getForecast(city): key из config.WEATHER_API_KEY, q и lang=ru; результат либо error с reason: cityNotFound или serviceUnavailable")
     Component(currencyClient, "Frankfurter API Client", "frankfurter-api-client.mjs", "getRate(from, to): курс либо error с reason: invalidCurrency или serviceUnavailable")
-    Component(dogClient, "Dog API Client", "dog-api-client.mjs", "getRandomImage(): проверяет HTTP, JSON, status и адрес фото; возвращает URL либо error с reason: serviceUnavailable")
+    Component(dogClient, "Dog API Client", "dog-api-client.mjs", "getRandomImage(): проверяет HTTP-статус и status; возвращает URL либо error с reason: serviceUnavailable")
     Component(jokeClient, "Joke API Client", "joke-api-client.mjs", "getJoke(category): Any без категории; safe-mode; ошибки HTTP, API и JSON преобразуются в error с reason; getCategories сохраняет список в categories в памяти до перезапуска")
   }
 }

@@ -55,9 +55,9 @@ note left of useCase
 end note
 
 note right of dogClient
-  Проверяет успешный HTTP-статус, чтение JSON,
-  status = success и непустой адрес в message.
-  Ошибки сети, HTTP, JSON и формата ответа
+  Проверяет HTTP-статус и status = success.
+  Возвращает URL из message по контракту Dog CEO.
+  Ошибки сети, HTTP, API и чтения JSON
   возвращает как error с reason: serviceUnavailable.
 end note
 

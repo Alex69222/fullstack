@@ -1,6 +1,6 @@
 # Telegram-бот
 
-Бот на Node.js и Hono: приветствует пользователя, конвертирует валюты по курсу Frankfurter API, показывает текущую погоду через WeatherAPI.com и присылает случайные шутки через JokeAPI. Каждый сценарий выполняется одной командой, без кнопок и пошагового диалога.
+Бот на Node.js и Hono: приветствует пользователя, конвертирует валюты по курсу Frankfurter API, показывает текущую погоду через WeatherAPI.com, присылает случайные шутки через JokeAPI и фото собак через Dog CEO API. Каждый сценарий выполняется одной командой, без кнопок и пошагового диалога.
 
 Production развёрнут на Render.com как Web Service `bot-assistant`; инфраструктура описана в [render.yaml](render.yaml). Для локальной разработки используется Node.js с публичным туннелем Cloudflare Tunnel.
 
@@ -8,10 +8,11 @@ Production развёрнут на Render.com как Web Service `bot-assistant`
 
 | Команда | Действие |
 | --- | --- |
-| `/start` | Приветствие с именем пользователя или без него и примеры конвертации, погоды и шуток |
+| `/start` | Приветствие с именем пользователя или без него и примеры конвертации, погоды, шуток и фото собак |
 | `/convert <сумма> <из валюты> <в валюту>` | Пересчёт суммы с выводом результата, курса и даты курса |
 | `/weather <город>` | Текущая погода в городе, название которого может состоять из нескольких слов |
 | `/joke [категория]` | Случайная шутка на английском из любой или указанной категории в безопасном режиме сервиса |
+| `/dog` | Одно случайное фото собаки без подписи; любой текст после команды игнорируется |
 
 Примеры:
 
@@ -23,11 +24,12 @@ Production развёрнут на Render.com как Web Service `bot-assistant`
 /weather New York
 /joke
 /joke programming
+/dog
 ```
 
 Команды находятся в [commands.mjs](src/application/commands.mjs). Регистр команды, валют и категории шутки не важен; лишние пробелы не влияют на обработку. Форматы, описания и примеры для справки находятся в `commandHelp` в [command-help.mjs](src/presentation/utils/command-help.mjs). `/start` в справке повторно не перечисляется.
 
-В личном чате обычный текст, неизвестная команда или сообщение без текста получают ответ «Рад буду помочь, выбери команду:» с форматами и примерами `/convert`, `/weather` и `/joke`.
+В личном чате обычный текст, неизвестная команда или сообщение без текста получают ответ «Рад буду помочь, выбери команду:» с форматами и примерами `/convert`, `/weather`, `/joke` и `/dog`.
 
 В группах и супергруппах бот реагирует только на обращения с собственным `@username` (имя бота) в первом слове:
 
@@ -36,6 +38,7 @@ Production развёрнут на Render.com как Web Service `bot-assistant`
 /start@MyBot
 /weather@MyBot Нижний Новгород
 /joke@MyBot programming
+/dog@MyBot
 ```
 
 `MyBot` нужно заменить на `username` (имя бота). Сообщения без адресата и обращения к другим ботам игнорируются. Неизвестная команда с нашим суффиксом получает справку.
@@ -117,7 +120,7 @@ pnpm exec node --env-file=/etc/secrets/.env src/index.mjs
 
 `sync: false` у секретов в Blueprint обозначает ручной ввод значений при создании сервиса и не подключает Secret Files. В текущем запуске секреты читаются из `.env`. Если одноимённая переменная уже задана в окружении сервиса, Node.js использует её значение вместо значения из файла. [Документация Blueprint](https://render.com/docs/blueprint-spec#prompting-for-secret-values), [загрузка `.env` в Node.js](https://nodejs.org/api/cli.html#--env-filefile).
 
-В Production Telegram отправляет `POST /telegram/webhook` на публичный HTTPS-адрес Render, а платформа передаёт запрос серверу на `PORT`. Исходящие обращения к Telegram Bot API, Frankfurter, WeatherAPI.com и JokeAPI выполняет приложение. Получение `botInfo` и регистрация webhook происходят при каждом запуске процесса, как и локально.
+В Production Telegram отправляет `POST /telegram/webhook` на публичный HTTPS-адрес Render, а платформа передаёт запрос серверу на `PORT`. Исходящие обращения к Telegram Bot API, Frankfurter, WeatherAPI.com, JokeAPI и Dog CEO API выполняет приложение. Получение `botInfo` и регистрация webhook происходят при каждом запуске процесса, как и локально.
 
 Путь деплоя показан стрелками 1–3 в [deployment.puml](docs/c4-architecture/deployment.puml):
 
@@ -145,10 +148,12 @@ server/
       01-currency-exchange.md
       02-weather.md
       03-joke.md
+      04-dog.md
     use-cases/
       01-currency-exchange.puml
       02-weather.puml
       03-joke.puml
+      04-dog.puml
       start-use-case.puml
       default-use-case.puml
     c4-architecture/
@@ -168,6 +173,7 @@ server/
         weather-presenter.mjs
         weather-message-presenter.mjs
         joke-presenter.mjs
+        dog-presenter.mjs
     application/
       commands.mjs
       use-cases/
@@ -175,11 +181,13 @@ server/
         start-use-case.mjs
         weather-use-case.mjs
         joke-use-case.mjs
+        dog-use-case.mjs
     adapters/
       telegram-adapter.mjs
       frankfurter-api-client.mjs
       weather-api-client.mjs
       joke-api-client.mjs
+      dog-api-client.mjs
 ```
 
 ## Архитектура
@@ -189,7 +197,7 @@ server/
 | Часть | Ответственность |
 | --- | --- |
 | Presentation | Приём Telegram Update, выбор обработчика, проверка адресата в группах, выделение параметров команд, формирование текстов, HTTP-маршрут проверки состояния |
-| Application | Проверка и приведение параметров команд к нужному формату, запрос курса, погоды или шутки, получение категорий при необходимости, расчёт конвертации и отправка ответа |
+| Application | Проверка и приведение параметров команд к нужному формату, запрос курса, погоды, шутки или фото, получение категорий при необходимости, расчёт конвертации и отправка ответа |
 | Adapters | Исходящие HTTP-запросы, хранение информации о боте и категорий шуток в памяти |
 | `index.mjs` | Сборка приложения, получение информации о боте, запуск сервера и регистрация webhook |
 | `config.mjs` | Экспорт объекта `config` со значениями из окружения и портом по умолчанию `3005` |
@@ -216,7 +224,7 @@ Application импортирует презентеры из Presentation и о�
 
 ### Диспетчер
 
-[use-case-dispatcher.mjs](src/presentation/use-case-dispatcher.mjs) использует одну `Map` — `useCaseSelector`. Она связывает `/start`, `/convert`, `/weather` и `/joke` с функциями вызова соответствующих use case.
+[use-case-dispatcher.mjs](src/presentation/use-case-dispatcher.mjs) использует одну `Map` — `useCaseSelector`. Она связывает `/start`, `/convert`, `/weather`, `/joke` и `/dog` с функциями вызова соответствующих use case.
 
 Порядок обработки:
 
@@ -234,22 +242,26 @@ Application импортирует презентеры из Presentation и о�
 | `/convert` | `convertCurrencyUseCase.execute({ chatId, amountText, sourceCurrencyText, targetCurrencyText })` |
 | `/weather` | `weatherUseCase.execute({ chatId, city })` |
 | `/joke` | `jokeUseCase.execute({ chatId, categoryText })` |
+| `/dog` | `dogUseCase.execute({ chatId })` |
 
 Для `/convert` обработчик выделяет три слова после команды: сумму, исходную и целевую валюты. Для `/weather` берёт весь текст после команды, объединяя слова названия города одиночными пробелами. Для `/start` выделяет `chatId` и имя пользователя и передаёт их в use case как `{ chatId, userFirstName }`.
 
 Для `/joke` весь текст после команды передаётся как `categoryText`, со словами, соединёнными одиночными пробелами. Это сохраняет лишние слова для проверки в use case.
 
+Для `/dog` передаётся только `chatId`. Любой текст после команды игнорируется, например `/dog пришли мне фото пожалуйста` обрабатывается как `/dog`.
+
 ### Презентеры
 
 | Модуль | Назначение |
 | --- | --- |
-| `startPresenter` | Приветствие с именем или без него и примеры конвертации, погоды и шуток |
+| `startPresenter` | Приветствие с именем или без него и примеры конвертации, погоды, шуток и фото собак |
 | `botMessagesPresenter` | Ответ по умолчанию со списком доступных действий |
-| `commandHelp`, `formatCommandHelp` | Форматы, описания, примеры `/convert`, `/weather` и `/joke`, сборка текста справки |
+| `commandHelp`, `formatCommandHelp` | Форматы, описания, примеры `/convert`, `/weather`, `/joke` и `/dog`, сборка текста справки |
 | `convertCurrencyPresenter` | Ошибки ввода, неизвестная валюта, недоступность сервиса, результаты для одинаковых и разных валют |
 | `weatherPresenter` | Текущая погода, подсказки для отсутствующего и ненайденного города, недоступность сервиса |
 | `weatherMessagePresenter` | Соответствие кодов WeatherAPI погодным эмодзи |
 | `jokePresenter` | Текст шутки, ошибки ввода и сервиса, ответ об отсутствии шуток в категории с доступным списком категорий |
+| `dogPresenter` | Отдельные сообщения об ошибке сервиса фото и ошибке отправки фото в Telegram |
 
 Текущие сценарии не передают `keyboard` в `telegramAdapter.sendMessage`, поэтому адаптер удаляет прежнюю обычную клавиатуру.
 
@@ -262,11 +274,12 @@ Application импортирует презентеры из Presentation и о�
 Пример:
 
 ```text
-👋 Привет, Аня! Я умею конвертировать валюты, показывать погоду и шутить.
+👋 Привет, Аня! Я умею конвертировать валюты, показывать погоду, шутить и присылать фото собак.
 Попробуй, например:
 /convert 100 USD EUR
 /weather Минск
 /joke programming
+/dog
 ```
 
 Если имя отсутствует, сообщение начинается с «👋 Привет!».
@@ -365,6 +378,22 @@ Application импортирует презентеры из Presentation и о�
 | Неизвестная категория или в ней нет подходящих шуток | `❌ Не нашёл шуток в категории «foo».` + формат и пример; при наличии списка добавляется `Доступные категории: …` |
 | Ошибка сервиса шуток | `⚠️ Сервис шуток сейчас недоступен, попробуй позже.` |
 
+### Фото собаки
+
+`dogUseCase.execute({ chatId })`:
+
+1. Получает URL случайного фото через `dogApiClient.getRandomImage()`.
+2. При ошибке сервиса отправляет текст `dogPresenter.serviceUnavailable()` и завершает выполнение.
+3. Отправляет фото в тот же чат через `telegramAdapter.sendPhoto(chatId, photoUrl)`, без подписи.
+4. При ошибке отправки фото отправляет текст `dogPresenter.photoSendFailed()`.
+
+Каждый вызов `/dog` заново запрашивает случайное фото. Повторы изображений возможны.
+
+| Ситуация | Ответ |
+| --- | --- |
+| Ошибка сервиса фото | `⚠️ Сервис с фото собак сейчас недоступен, попробуй позже.` |
+| Ошибка отправки фото в Telegram | `⚠️ Не получилось отправить фото, попробуй ещё раз.` |
+
 ## Adapters
 
 ### Frankfurter
@@ -406,6 +435,12 @@ Application импортирует презентеры из Presentation и о�
 - `getCategories()` выполняет `GET /categories`, сохраняет полученный массив в `categories` и возвращает его. Ошибки обрабатываются через `catch` и возвращаются с `reason: 'serviceUnavailable'`; сохранённый список при ошибке не меняется.
 - `categories` изначально равен `[]`. Решение о загрузке и показе списка принимает use case по его длине. Тексты ответов находятся в `jokePresenter`.
 
+### Dog CEO API
+
+[dog-api-client.mjs](src/adapters/dog-api-client.mjs) выполняет `GET https://dog.ceo/api/breeds/image/random` без авторизации и новых переменных окружения.
+
+`getRandomImage()` проверяет HTTP-статус и `status === 'success'`. При успехе возвращает URL из `message` по контракту Dog CEO. Ошибки сети, HTTP, API и чтения JSON преобразуются в `{ error: true, reason: 'serviceUnavailable' }`.
+
 ### Telegram-адаптер
 
 [telegram-adapter.mjs](src/adapters/telegram-adapter.mjs) формирует URL Telegram Bot API из `config.TELEGRAM_BOT_TOKEN`. В текущих сценариях используются:
@@ -416,6 +451,7 @@ Application импортирует презентеры из Presentation и о�
 | `getBotInfo()` | Вызывает `getMe`, при успешном HTTP-ответе и `body.ok` записывает `body.result` в `botInfo`; возвращает JSON ответа |
 | `setWebhook(url)` | Регистрирует webhook с секретом из `config.TELEGRAM_WEBHOOK_SECRET` |
 | `sendMessage(chatId, text, keyboard)` | В текущих сценариях вызывается без `keyboard`, отправляет текст и удаляет прежнюю обычную клавиатуру |
+| `sendPhoto(chatId, photoUrl)` | Передаёт только `chat_id` и URL фото, без подписи и клавиатуры; при успешных HTTP-статусе и `body.ok === true` возвращает JSON ответа, при ошибке — `{ error: true, reason: 'photoSendFailed' }` |
 
 `getBotInfo()` вызывается один раз при запуске процесса до запуска сервера и регистрации webhook. Диспетчер использует сохранённый `username` (имя бота) для проверки адресата в группах.
 
@@ -427,14 +463,17 @@ Application импортирует презентеры из Presentation и о�
 - [Диаграмма погоды](docs/use-cases/02-weather.puml).
 - [Спецификация шуток](docs/specs/03-joke.md).
 - [Диаграмма шуток](docs/use-cases/03-joke.puml).
+- [Спецификация фото собаки](docs/specs/04-dog.md).
+- [Диаграмма фото собаки](docs/use-cases/04-dog.puml).
 - [Диаграмма приветствия](docs/use-cases/start-use-case.puml).
 - [Диаграмма ответа по умолчанию](docs/use-cases/default-use-case.puml).
 - [Компоненты сценария шуток](docs/c4-architecture/use-cases/joke-use-case-component.puml).
+- [Компоненты сценария фото собаки](docs/c4-architecture/use-cases/dog-use-case-component.puml).
 - [Контекст C4](docs/c4-architecture/context.puml).
 - [Контейнеры C4](docs/c4-architecture/container.puml).
 - [Компоненты C4](docs/c4-architecture/component.puml).
 - [Развёртывание C4: Development и Production](docs/c4-architecture/deployment.puml).
 
-C4-диаграммы показывают текущие четыре use case и используемые интеграции с Telegram, Frankfurter, WeatherAPI.com и JokeAPI. Контекст, контейнеры и компоненты описывают логическую структуру системы; размещение на инфраструктуре показано в `deployment.puml`.
+C4-диаграммы показывают текущие пять use case и используемые интеграции с Telegram, Frankfurter, WeatherAPI.com, JokeAPI и Dog CEO API. Контекст, контейнеры и компоненты описывают логическую структуру системы; размещение на инфраструктуре показано в `deployment.puml`.
 
 В `deployment.puml` находится один блок `@startuml deployment`: Development и Production видны вместе на одном изображении. Окружения выделены отдельными границами: локальный Node.js с Cloudflare Tunnel и Web Service на Render.com. Стрелки 1–3 показывают процесс деплоя из GitHub, остальные — HTTP-взаимодействия запущенного приложения. Это обзор двух окружений; стандартная [C4 Deployment diagram](https://c4model.com/diagrams/deployment) обычно описывает одно окружение. Имя `deployment.puml` отражает тип представления.

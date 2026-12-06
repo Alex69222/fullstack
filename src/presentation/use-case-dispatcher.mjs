@@ -4,6 +4,7 @@ import { convertCurrencyUseCase } from '../application/use-cases/convert-currenc
 import { startUseCase } from '../application/use-cases/start-use-case.mjs';
 import { weatherUseCase } from '../application/use-cases/weather-use-case.mjs';
 import { jokeUseCase } from '../application/use-cases/joke-use-case.mjs';
+import { dogUseCase } from '../application/use-cases/dog-use-case.mjs';
 import { botMessagesPresenter } from './utils/bot-messages-presenter.mjs';
 
 const useCaseSelector = new Map([
@@ -54,6 +55,16 @@ const useCaseSelector = new Map([
       };
 
       return jokeUseCase.execute(params);
+    },
+  ],
+  [
+    commands.dog,
+    (body) => {
+      const params = {
+        chatId: body.message.chat?.id,
+      };
+
+      return dogUseCase.execute(params);
     },
   ],
 ]);

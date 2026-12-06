@@ -9,6 +9,6 @@ export const startPresenter = {
       .map(({ example }) => example)
       .join('\n');
 
-    return `${greeting} Я умею конвертировать валюты, показывать погоду и шутить.\nПопробуй, например:\n${examples}`;
+    return `${greeting} Я умею конвертировать валюты, показывать погоду, шутить и присылать фото собак.\nПопробуй, например:\n${examples}`;
   },
 };

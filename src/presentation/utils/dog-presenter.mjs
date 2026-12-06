@@ -1,16 +1,9 @@
 export const dogPresenter = {
   serviceUnavailable() {
-    return 'Сервис фотографий собак временно недоступен. Попробуйте позже.';
+    return '⚠️ Сервис с фото собак сейчас недоступен, попробуй позже.';
   },
 
-  nextDogButton() {
-    return {
-      text: 'Ещё пёсик',
-      callback_data: 'dog:next',
-    };
-  },
-
-  pictureKeyboard() {
-    return [[this.nextDogButton()]];
+  photoSendFailed() {
+    return '⚠️ Не получилось отправить фото, попробуй ещё раз.';
   },
 };
