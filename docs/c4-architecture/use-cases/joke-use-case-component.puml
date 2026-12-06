@@ -1,0 +1,86 @@
+@startuml joke_components
+!include <C4/C4_Component>
+
+LAYOUT_TOP_DOWN()
+
+title Компоненты сценария /joke — случайная шутка
+caption Целевой дизайн по docs/specs/03-joke.md; номера обозначают успешный сценарий.
+
+System_Ext(telegramWebhook, "Telegram — webhook", "Входящее сообщение /joke [категория]")
+System_Ext(telegramBotApi, "Telegram — Bot API", "Доставляет шутку или сообщение об ошибке")
+System_Ext(jokeApi, "JokeAPI", "Английские шутки single и twopart; без API-ключа")
+
+Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
+  Component(startup, "Инициализация сервера", "index.mjs", "Один раз вызывает getCategories перед запуском сервера")
+  Component(configuration, "config", "config.mjs", "Объект настроек; новых ключей для JokeAPI нет")
+  Boundary(presentationLayer, "Presentation", "слой") {
+    Component(controller, "telegramController", "telegram-controller.mjs", "Проверяет секрет webhook; при неверном секрете возвращает 403")
+    Component(dispatcher, "useCaseDispatcher", "use-case-dispatcher.mjs", "Выбирает /joke; передаёт chatId и весь текст после команды как categoryText; в группах проверяет адресата")
+    Component(presenter, "jokePresenter", "utils/joke-presenter.mjs", "Формирует текст шутки, сообщения об ошибках и подсказку формата; добавляет список категорий при отсутствии шуток в категории")
+    Component(commandHelp, "commandHelp", "utils/command-help.mjs", "Формат /joke [категория], описание и пример; подсказка ошибки: /joke или /joke <категория>")
+  }
+  Boundary(applicationLayer, "Application", "слой") {
+    Component(useCase, "jokeUseCase", "joke-use-case.mjs", "execute({ chatId, categoryText }): проверяет число слов, получает шутку, выбирает и отправляет ответ")
+    Component(commandCatalog, "commands", "commands.mjs", "commands.joke = /joke")
+  }
+  Boundary(adaptersLayer, "Adapters", "слой") {
+    Component(jokeClient, "jokeApiClient", "joke-api-client.mjs", "getJoke(category): Any без категории; safe-mode; getCategories() сохраняет массив categories в одноимённом поле в памяти процесса")
+    Component(telegramClient, "telegramAdapter", "telegram-adapter.mjs", "sendMessage(chatId, text): отправляет текст и удаляет прежнюю клавиатуру")
+  }
+}
+
+Rel_D(telegramWebhook, controller, "1. POST /telegram/webhook", "HTTPS / JSON")
+Rel_R(controller, dispatcher, "2. useCaseDispatcher(body), без await")
+Rel_D(dispatcher, useCase, "3. execute({ chatId, categoryText })")
+Rel_D(useCase, jokeClient, "4. getJoke(categoryText или Any)")
+Rel_D(jokeClient, jokeApi, "5. GET /joke/{категория}?safe-mode", "HTTPS / JSON")
+Rel_U(useCase, presenter, "6. joke(body) → текст")
+Rel_D(useCase, telegramClient, "7. sendMessage(chatId, текст)")
+Rel_D(telegramClient, telegramBotApi, "8. POST /sendMessage", "HTTPS / Bot API")
+
+Rel_(startup, jokeClient, "При старте: getCategories() один раз", "-[norank]->>")
+Rel_(jokeClient, jokeApi, "При старте: GET /categories", "HTTPS / JSON", "-[norank]->>")
+
+Rel_(dispatcher, commandCatalog, "Ключ commands.joke в useCaseSelector", "-[norank]->>")
+Rel_R(presenter, commandHelp, "Формат и пример при ошибке")
+Rel_(presenter, commandCatalog, "Ключ commands.joke", "-[norank]->>")
+Rel_D(commandHelp, commandCatalog, "Команда как ключ и в примере")
+Rel_(dispatcher, telegramClient, "Читает botInfo.username в группах", "-[norank]->>")
+Rel_(controller, configuration, "Читает config.TELEGRAM_WEBHOOK_SECRET", "-[norank]->>")
+Rel_(telegramClient, configuration, "Читает токен и секрет webhook из config", "-[norank]->>")
+
+Lay_D(controller, presenter)
+Lay_D(startup, controller)
+Lay_D(dispatcher, commandHelp)
+Lay_D(presenter, useCase)
+Lay_R(useCase, commandCatalog)
+Lay_R(jokeClient, telegramClient)
+
+note left of useCase
+  isValid проверяет: после команды не более одного слова.
+  Лишние слова: invalidRequest() → sendMessage; без запроса к API.
+  Регистр категории не важен для JokeAPI;
+  исходное написание сохраняется для сообщения об ошибке.
+
+  reason: categoryNotFound → categoryNotFound(categoryText, jokeApiClient.categories).
+  Презентер добавляет список категорий через запятую.
+  reason: serviceUnavailable → serviceUnavailable().
+end note
+
+note right of jokeClient
+  Категория кодируется как сегмент URL.
+  HTTP 400, error: true, code: 106 и internalError: false
+  при указанной категории → error с reason: categoryNotFound.
+  Остальные ошибки HTTP, error: true, ошибки сети / JSON
+  и неожиданный формат → error с reason: serviceUnavailable.
+  single: непустой текст joke; twopart: непустые setup и delivery.
+
+  categories хранится в памяти до перезапуска.
+  При обработке /joke список читается без HTTP-запроса.
+end note
+
+legend bottom
+  Telegram показан двумя узлами: входящий webhook и исходящий Bot API.
+  Application вызывает презентер из Presentation — как в текущем коде.
+endlegend
+@enduml

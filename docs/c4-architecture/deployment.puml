@@ -21,12 +21,14 @@ Boundary(development, "Development — локальная разработка",
   System_Ext(devTelegram, "Telegram", "Webhook и Bot API")
   System_Ext(devWeather, "WeatherAPI.com", "Текущая погода")
   System_Ext(devCurrency, "Frankfurter", "Курсы валют")
+  System_Ext(devJoke, "JokeAPI", "Безопасные английские шутки; без ключа")
 
   Rel_D(devEndpoint, tunnel, "Передаёт запросы через туннель", "Cloudflare Tunnel")
   Rel_D(tunnel, devBackend, "Передаёт на config.PORT; по умолчанию 3005", "HTTP / localhost")
   Rel_D(devBackend, devTelegram, "getMe, setWebhook и sendMessage", "HTTPS / Bot API")
   Rel_D(devBackend, devWeather, "Текущая погода", "HTTPS / JSON")
   Rel_D(devBackend, devCurrency, "Курс валютной пары", "HTTPS / JSON")
+  Rel_D(devBackend, devJoke, "GET /joke/{категория}?safe-mode; GET /categories при старте", "HTTPS / JSON")
   Rel_(devTelegram, devEndpoint, "POST /telegram/webhook", "HTTPS / JSON", "-[norank]->>")
 
   note right of devBackend
@@ -66,6 +68,7 @@ Boundary(production, "Production — деплой на Render.com", "окруж�
   System_Ext(prodTelegram, "Telegram", "Webhook и Bot API")
   System_Ext(prodWeather, "WeatherAPI.com", "Текущая погода")
   System_Ext(prodCurrency, "Frankfurter", "Курсы валют")
+  System_Ext(prodJoke, "JokeAPI", "Безопасные английские шутки; без ключа")
 
   ' Путь от изменения кода до запуска Production.
   Rel_D(developer, repository, "1. Отправляет коммит в привязанную ветку", "git push")
@@ -77,6 +80,7 @@ Boundary(production, "Production — деплой на Render.com", "окруж�
   Rel_D(prodBackend, prodTelegram, "getMe, setWebhook и sendMessage", "HTTPS / Bot API")
   Rel_D(prodBackend, prodWeather, "Текущая погода", "HTTPS / JSON")
   Rel_D(prodBackend, prodCurrency, "Курс валютной пары", "HTTPS / JSON")
+  Rel_D(prodBackend, prodJoke, "GET /joke/{категория}?safe-mode; GET /categories при старте", "HTTPS / JSON")
   Rel_(prodTelegram, prodEndpoint, "POST /telegram/webhook", "HTTPS / JSON", "-[norank]->>")
 
   note right of repository
@@ -101,5 +105,7 @@ legend bottom
   затем setWebhook регистрирует /telegram/webhook относительно APP_URL.
   config.mjs читает process.env и отклоняет пустые обязательные настройки.
   botInfo хранится в памяти процесса и запрашивается заново после перезапуска.
+  Перед запуском сервера один раз выполняется GET /categories JokeAPI.
+  Список хранится в jokeApiClient.categories в памяти до перезапуска.
 endlegend
 @enduml

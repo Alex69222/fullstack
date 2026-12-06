@@ -3,20 +3,23 @@
 
 title Контейнеры — Бот
 
-Person(user, "Пользователь", "Конвертирует валюты и запрашивает погоду в городе")
+Person(user, "Пользователь", "Конвертирует валюты, запрашивает погоду и шутки")
 System_Ext(telegram, "Telegram", "Доставляет обновления и предоставляет Bot API")
 System_Ext(weatherApi, "WeatherAPI.com", "Предоставляет текущую погоду по названию города")
 System_Ext(currencyApi, "Frankfurter", "Предоставляет курс валютной пары")
+System_Ext(jokeApi, "JokeAPI", "Безопасные шутки из любой или указанной категории; без API-ключа")
 
 System_Boundary(bot, "Бот") {
-  Container(backend, "Бэкенд", "Node.js / Hono / JavaScript ES-модули", "Принимает webhook; выполняет startUseCase, convertCurrencyUseCase и weatherUseCase; отправляет текстовые ответы")
+  Container(backend, "Бэкенд", "Node.js / Hono / JavaScript ES-модули", "Принимает webhook; выполняет startUseCase, convertCurrencyUseCase, weatherUseCase и jokeUseCase; отправляет текстовые ответы")
 }
 
-Rel(user, telegram, "Отправляет /start, /convert и /weather с параметрами")
+Rel(user, telegram, "Отправляет /start, /convert, /weather и /joke с параметрами")
 Rel(telegram, backend, "Доставляет обновления: POST /telegram/webhook", "HTTPS / JSON")
 Rel(backend, telegram, "getMe, setWebhook и sendMessage", "HTTPS / Bot API")
 Rel(backend, weatherApi, "GET /v1/current.json: key, q и lang=ru", "HTTPS / JSON")
 Rel(backend, currencyApi, "GET /v2/rate/{from}/{to}", "HTTPS / JSON")
+
+Rel(backend, jokeApi, "GET /joke/{категория}?safe-mode; GET /categories при старте", "HTTPS / JSON")
 
 note right of backend
   Три слоя: Presentation, Application и Adapters.
@@ -36,8 +39,14 @@ note right of backend
   В группах обрабатываются только обращения
   с собственным @username (имя бота) в первом слове.
 
-  Адаптеры погоды и валют возвращают error и reason
+  Адаптеры погоды, валют и шуток возвращают error и reason
   при ошибках; use case выбирают текст ответа.
+  jokeApiClient различает отсутствие шуток и сбой сервиса,
+  проверяет формат single / twopart. Новых настроек нет.
+  При старте getCategories один раз загружает список категорий
+  в jokeApiClient.categories в памяти процесса.
+  Он показывается только в ответе об отсутствии шуток в категории.
+  При обработке команд список повторно не запрашивается.
 end note
 
 SHOW_LEGEND()

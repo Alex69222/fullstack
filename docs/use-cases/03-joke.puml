@@ -1,0 +1,43 @@
+@startuml joke
+title Шутки — пользовательские сценарии
+caption По спецификации docs/specs/03-joke.md
+
+hide footbox
+skinparam maxMessageSize 550
+skinparam sequenceMessageAlign left
+
+actor "Пользователь" as User
+participant "Система" as System
+
+note over User, System
+  Команда определяется по первому слову.
+  Регистр команды и категории, лишние пробелы не важны.
+  В группе нужен собственный @имя_бота в команде;
+  сообщения без него и обращения к другим ботам игнорируются.
+end note
+
+== Шутка ==
+User -> System: /joke или /joke <категория>
+note over User, System
+  Категория — одно слово; без категории выбирается любая.
+  Примеры: /joke programming; /Joke@MyBot PROGRAMMING.
+  Всегда используется безопасный режим сервиса.
+  Текст шутки на английском, без перевода и изменений.
+end note
+
+alt Лишние слова: /joke programming please
+  System --> User: 🤔 Не понял запрос.\nФормат: /joke или /joke <категория>\nНапример: /joke programming
+else Категория неизвестна или в ней нет безопасных шуток: /joke foo
+  System --> User: ❌ Не нашёл шуток в категории «foo».\nФормат: /joke или /joke <категория>\nНапример: /joke programming\nДоступные категории: <список через запятую>
+else Сервис недоступен, ответил ошибкой или вернул неожиданный формат
+  System --> User: ⚠️ Сервис шуток сейчас недоступен, попробуй позже.
+else Получена шутка из одной части
+  System --> User: 😄 <текст шутки>
+else Получена шутка из двух частей
+  System --> User: 😄 What do you call a pile of kittens?\n\nA meowntain.
+end
+
+note over System
+  Обновления без нового сообщения игнорируются.
+end note
+@enduml

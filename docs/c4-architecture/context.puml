@@ -3,17 +3,20 @@
 
 title Контекст системы — Бот
 
-Person(user, "Пользователь", "Конвертирует валюты и узнаёт текущую погоду в городе")
-System(bot, "Бот", "Обрабатывает команды /start, /convert и /weather в Telegram")
+Person(user, "Пользователь", "Конвертирует валюты, узнаёт погоду и получает шутки")
+System(bot, "Бот", "Обрабатывает команды /start, /convert, /weather и /joke в Telegram")
 System_Ext(telegram, "Telegram", "Доставляет обновления и предоставляет Bot API")
 System_Ext(weatherApi, "WeatherAPI.com", "Предоставляет текущую погоду по названию города")
 System_Ext(currencyApi, "Frankfurter", "Предоставляет курс валютной пары")
+System_Ext(jokeApi, "JokeAPI", "Предоставляет безопасные английские шутки без API-ключа")
 
 Rel(user, telegram, "Отправляет команды с параметрами и получает ответы")
 Rel(telegram, bot, "Доставляет обновления через webhook", "HTTPS / JSON")
 Rel(bot, telegram, "Получает информацию о боте, регистрирует webhook и отправляет текстовые ответы", "HTTPS / Bot API")
 Rel(bot, weatherApi, "Получает текущую погоду; API-ключ и lang=ru", "HTTPS / JSON")
 Rel(bot, currencyApi, "Получает курс для расчёта конвертации", "HTTPS / JSON")
+
+Rel(bot, jokeApi, "Получает шутки в safe-mode и список категорий при старте", "HTTPS / JSON")
 
 SHOW_LEGEND()
 @enduml

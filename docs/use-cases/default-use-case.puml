@@ -1,0 +1,26 @@
+@startuml default_use_case
+title Ответ по умолчанию — пользовательский сценарий
+caption По спецификации docs/specs/03-joke.md, FR-4
+
+hide footbox
+skinparam maxMessageSize 550
+skinparam sequenceMessageAlign left
+
+actor "Пользователь" as User
+participant "Система" as System
+
+note over User, System
+  В группе нужен собственный @имя_бота в команде;
+  сообщения без него и обращения к другим ботам игнорируются.
+  Пример неизвестной команды в группе: /foo@MyBot.
+end note
+
+User -> System: Обычный текст («привет»), неизвестная команда (/foo)\nили сообщение без текста (стикер, фото)
+System --> User: Рад буду помочь, выбери команду:\n/convert <сумма> <из валюты> <в валюту> — конвертация, например /convert 100 USD EUR\n/weather <город> — погода сейчас, например /weather Минск\n/joke [категория] — шутка, например /joke programming
+
+note over System
+  /start повторно не предлагается.
+  Обновления без нового сообщения игнорируются.
+end note
+
+@enduml

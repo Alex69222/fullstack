@@ -1,0 +1,26 @@
+@startuml start_use_case
+title Приветствие — пользовательский сценарий
+caption По спецификации docs/specs/03-joke.md, FR-3
+
+hide footbox
+skinparam maxMessageSize 550
+skinparam sequenceMessageAlign left
+
+actor "Пользователь" as User
+participant "Система" as System
+
+note over User, System
+  Регистр команды и лишние пробелы не важны.
+  В группе нужен собственный @имя_бота в команде;
+  сообщения без него и обращения к другим ботам игнорируются.
+  Пример: /Start@MyBot.
+end note
+
+User -> System: /start
+alt Имя пользователя есть
+  System --> User: 👋 Привет, Аня! Я умею конвертировать валюты, показывать погоду и шутить.\nПопробуй, например:\n/convert 100 USD EUR\n/weather Минск\n/joke programming
+else Имени нет
+  System --> User: 👋 Привет! Я умею конвертировать валюты, показывать погоду и шутить.\nПопробуй, например:\n/convert 100 USD EUR\n/weather Минск\n/joke programming
+end
+
+@enduml
