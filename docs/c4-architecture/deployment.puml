@@ -25,6 +25,8 @@ Boundary(development, "Development — локальная разработка",
 
   System_Ext(devDog, "Dog CEO API", "Случайные фото собак; без ключа")
 
+  System_Ext(devFacts, "Useless Facts API", "Случайные текстовые факты; без ключа")
+
   Rel_D(devEndpoint, tunnel, "Передаёт запросы через туннель", "Cloudflare Tunnel")
   Rel_D(tunnel, devBackend, "Передаёт на config.PORT; по умолчанию 3005", "HTTP / localhost")
   Rel_D(devBackend, devTelegram, "getMe, setWebhook, sendMessage и sendPhoto", "HTTPS / Bot API")
@@ -32,6 +34,7 @@ Boundary(development, "Development — локальная разработка",
   Rel_D(devBackend, devCurrency, "Курс валютной пары", "HTTPS / JSON")
   Rel_D(devBackend, devJoke, "GET /joke/{категория}?safe-mode; GET /categories при необходимости", "HTTPS / JSON")
   Rel_D(devBackend, devDog, "GET /breeds/image/random", "HTTPS / JSON")
+  Rel_D(devBackend, devFacts, "GET /api/v2/facts/random", "HTTPS / JSON")
   Rel_(devTelegram, devEndpoint, "POST /telegram/webhook", "HTTPS / JSON", "-[norank]->>")
 
   note right of devBackend
@@ -75,6 +78,8 @@ Boundary(production, "Production — деплой на Render.com", "окруж�
 
   System_Ext(prodDog, "Dog CEO API", "Случайные фото собак; без ключа")
 
+  System_Ext(prodFacts, "Useless Facts API", "Случайные текстовые факты; без ключа")
+
   ' Путь от изменения кода до запуска Production.
   Rel_D(developer, repository, "1. Отправляет коммит в привязанную ветку", "git push")
   Rel_D(repository, build, "2. Render получает код для деплоя", "Git")
@@ -87,6 +92,7 @@ Boundary(production, "Production — деплой на Render.com", "окруж�
   Rel_D(prodBackend, prodCurrency, "Курс валютной пары", "HTTPS / JSON")
   Rel_D(prodBackend, prodJoke, "GET /joke/{категория}?safe-mode; GET /categories при необходимости", "HTTPS / JSON")
   Rel_D(prodBackend, prodDog, "GET /breeds/image/random", "HTTPS / JSON")
+  Rel_D(prodBackend, prodFacts, "GET /api/v2/facts/random", "HTTPS / JSON")
   Rel_(prodTelegram, prodEndpoint, "POST /telegram/webhook", "HTTPS / JSON", "-[norank]->>")
 
   note right of repository

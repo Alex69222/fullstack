@@ -1,0 +1,58 @@
+@startuml fact_components
+!include <C4/C4_Component>
+
+LAYOUT_TOP_DOWN()
+
+title Компоненты сценария /fact — случайный текстовый факт
+caption Целевой дизайн по docs/specs/05-fact.md; номера обозначают успешный сценарий.
+
+System_Ext(telegramWebhook, "Telegram — webhook", "Входящее сообщение /fact")
+System_Ext(telegramBotApi, "Telegram — Bot API", "Доставляет текст факта или ошибки")
+System_Ext(factsApi, "Useless Facts API", "Случайные текстовые факты; без API-ключа")
+
+Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
+  Boundary(presentationLayer, "Presentation", "слой") {
+    Component(controller, "telegramController", "telegram-controller.mjs", "Проверяет секрет webhook и запускает диспетчер")
+    Component(dispatcher, "useCaseDispatcher", "use-case-dispatcher.mjs", "Выбирает /fact, передаёт только chatId; сохраняет правила адресата в группах")
+    Component(presenter, "factPresenter", "utils/fact-presenter.mjs", "fact(text) возвращает текст; serviceUnavailable() возвращает текст ошибки сервиса")
+  }
+  Boundary(applicationLayer, "Application", "слой") {
+    Component(useCase, "factUseCase", "fact-use-case.mjs", "execute({ chatId }): получает случайный факт, выбирает текст факта или ошибки и отправляет в тот же чат")
+    Component(commandCatalog, "commands", "commands.mjs", "commands.fact = /fact")
+  }
+  Boundary(adaptersLayer, "Adapters", "слой") {
+    Component(factsClient, "uselessFactsApiClient", "useless-facts-api-client.mjs", "getRandomFact(): возвращает body.text либо error с reason: serviceUnavailable")
+    Component(telegramClient, "telegramAdapter", "telegram-adapter.mjs", "sendMessage(chatId, text): отправляет текст")
+  }
+}
+
+Rel_D(telegramWebhook, controller, "1. POST /telegram/webhook", "HTTPS / JSON")
+Rel_R(controller, dispatcher, "2. useCaseDispatcher(body), без await")
+Rel_D(dispatcher, useCase, "3. execute({ chatId })")
+Rel_D(useCase, factsClient, "4. getRandomFact() → текст")
+Rel_D(factsClient, factsApi, "5. GET /api/v2/facts/random", "HTTPS / JSON")
+Rel_U(useCase, presenter, "6. fact(text); при ошибке — serviceUnavailable()")
+Rel_D(useCase, telegramClient, "7. sendMessage(chatId, текст)")
+Rel_D(telegramClient, telegramBotApi, "8. POST /sendMessage", "HTTPS / Bot API")
+
+Rel_(dispatcher, commandCatalog, "Ключ commands.fact в useCaseSelector", "-[norank]->>")
+Rel_(dispatcher, telegramClient, "Читает botInfo.username в группах", "-[norank]->>")
+
+Lay_D(controller, presenter)
+Lay_D(presenter, useCase)
+Lay_R(useCase, commandCatalog)
+Lay_R(factsClient, telegramClient)
+
+note right of factsClient
+  JSON читается в body.
+  При неуспешном HTTP-статусе — throw body.
+  Единый catch возвращает error с reason: serviceUnavailable.
+  Успешный body.text используется по контракту API.
+end note
+
+legend bottom
+  uselessFactsApiClient получает факт; factPresenter формирует текст ответа.
+  factUseCase связывает получение факта и отправку через sendMessage.
+  Application вызывает презентер из Presentation по принятому исключению.
+endlegend
+@enduml

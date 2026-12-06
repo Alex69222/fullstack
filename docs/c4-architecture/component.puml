@@ -12,6 +12,8 @@ System_Ext(jokeApi, "JokeAPI", "Безопасные английские шут
 
 System_Ext(dogApi, "Dog CEO API", "Случайные фото собак; без API-ключа")
 
+System_Ext(factsApi, "Useless Facts API", "Случайные текстовые факты; без API-ключа")
+
 Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
   Component(startup, "Инициализация сервера", "index.mjs", "Получает botInfo; подключает контроллер через app.route; задаёт notFound; запускает сервер и регистрирует webhook")
   Component(configuration, "Конфигурация", "config.mjs", "Экспортирует config из process.env; PORT преобразует в число, по умолчанию 3005; останавливает запуск при пустых обязательных настройках")
@@ -19,29 +21,31 @@ Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
   Boundary(presentationLayer, "Presentation", "слой") {
     together {
       Component(controller, "Telegram Controller", "telegram-controller.mjs", "POST /webhook: проверяет секрет через timingSafeEqual; запускает диспетчер без await и возвращает ok")
-      Component(dispatcher, "Use Case Dispatcher", "use-case-dispatcher.mjs", "useCaseSelector связывает пять команд с execute; выделяет параметры /convert, /weather и /joke; проверяет адресата в группах; иначе отправляет справку")
+      Component(dispatcher, "Use Case Dispatcher", "use-case-dispatcher.mjs", "useCaseSelector связывает шесть команд с execute; выделяет параметры /convert, /weather и /joke; проверяет адресата в группах; иначе отправляет справку")
     }
 
     Boundary(presentationUtils, "Формирование сообщений (utils)") {
-      Component(messages, "Общие сообщения", "utils/bot-messages-presenter.mjs", "Формирует справку по /convert, /weather, /joke и /dog; без /start")
-      Component(startPresenter, "Презентер приветствия", "utils/start-presenter.mjs", "Приветствие с именем или без имени, конвертация, погода, шутки и фото собак; примеры четырёх команд")
+      Component(messages, "Общие сообщения", "utils/bot-messages-presenter.mjs", "Формирует справку по /convert, /weather, /joke, /dog и /fact; без /start")
+      Component(startPresenter, "Презентер приветствия", "utils/start-presenter.mjs", "Приветствие с именем или без имени, конвертация, погода, шутки, фото собак и факты; примеры пяти команд")
       Component(convertPresenter, "Презентер конвертации", "utils/convert-currency-presenter.mjs", "Ошибки ввода и сервиса, результат конвертации с курсом и датой; до четырёх дробных знаков суммы")
       Component(weatherPresenter, "Презентер погоды", "utils/weather-presenter.mjs", "Город, страна, описание, температура, ветер, влажность и осадки; дата и время отдельно; ошибки запроса и сервиса")
       Component(jokePresenter, "Презентер шутки", "utils/joke-presenter.mjs", "Формирует текст шутки, сообщения об ошибках и подсказку формата; при отсутствии шуток в категории добавляет список доступных категорий, если он получен")
       Component(dogPresenter, "Презентер фото собаки", "utils/dog-presenter.mjs", "serviceUnavailable и photoSendFailed: разные сообщения об ошибках получения и отправки фото")
+      Component(factPresenter, "Презентер факта", "utils/fact-presenter.mjs", "fact(text) возвращает текст; serviceUnavailable возвращает текст ошибки сервиса")
       Component(weatherMessages, "Эмодзи погоды", "utils/weather-message-presenter.mjs", "Сопоставляет 60 кодов WeatherAPI с эмодзи")
-      Component(commandHelp, "Справка команд", "utils/command-help.mjs", "commandHelp и formatCommandHelp: формат, описание и пример /convert, /weather, /joke и /dog")
+      Component(commandHelp, "Справка команд", "utils/command-help.mjs", "commandHelp и formatCommandHelp: формат, описание и пример /convert, /weather, /joke, /dog и /fact")
     }
   }
 
   Boundary(applicationLayer, "Application", "слой") {
-    Component(commandCatalog, "Команды", "commands.mjs", "start: /start; convert: /convert; weather: /weather; joke: /joke; dog: /dog")
+    Component(commandCatalog, "Команды", "commands.mjs", "start: /start; convert: /convert; weather: /weather; joke: /joke; dog: /dog; fact: /fact")
     Component(startUseCase, "Приветствие / startUseCase", "use-cases/start-use-case.mjs", "execute({ chatId, userFirstName }) формирует и отправляет приветствие")
     Component(convertUseCase, "Конвертация / convertCurrencyUseCase", "use-cases/convert-currency-use-case.mjs", "execute(params) вызывает isValid; получает подготовленные сумму и валюты либо null; при успехе получает курс, считает и отправляет результат")
     Component(weatherUseCase, "Погода / weatherUseCase", "use-cases/weather-use-case.mjs", "execute({ chatId, city }) вызывает isValid; при успехе получает и отправляет погоду; при ошибке проверки завершает выполнение")
     Component(jokeUseCase, "Шутка / jokeUseCase", "use-cases/joke-use-case.mjs", "execute({ chatId, categoryText }) вызывает isValid; не более одного слова категории; получает шутку, формирует и отправляет ответ")
 
     Component(dogUseCase, "Фото собаки / dogUseCase", "use-cases/dog-use-case.mjs", "execute({ chatId }): получает случайное фото, отправляет его; при ошибке выбирает и отправляет соответствующий текст")
+    Component(factUseCase, "Случайный факт / factUseCase", "use-cases/fact-use-case.mjs", "execute({ chatId }): получает случайный факт, выбирает текст факта или ошибки и отправляет в тот же чат")
   }
 
   Boundary(adaptersLayer, "Adapters", "слой") {
@@ -49,6 +53,7 @@ Container_Boundary(backend, "Бэкенд — Node.js / Hono") {
     Component(weatherClient, "Weather API Client", "weather-api-client.mjs", "getForecast(city): key из config.WEATHER_API_KEY, q и lang=ru; результат либо error с reason: cityNotFound или serviceUnavailable")
     Component(currencyClient, "Frankfurter API Client", "frankfurter-api-client.mjs", "getRate(from, to): курс либо error с reason: invalidCurrency или serviceUnavailable")
     Component(dogClient, "Dog API Client", "dog-api-client.mjs", "getRandomImage(): проверяет HTTP-статус и status; возвращает URL либо error с reason: serviceUnavailable")
+    Component(factsClient, "Useless Facts API Client", "useless-facts-api-client.mjs", "getRandomFact(): возвращает body.text; ошибки HTTP, сети и JSON преобразует в error с reason: serviceUnavailable")
     Component(jokeClient, "Joke API Client", "joke-api-client.mjs", "getJoke(category): Any без категории; safe-mode; ошибки HTTP, API и JSON преобразуются в error с reason; getCategories сохраняет список в categories в памяти до перезапуска")
   }
 }
@@ -63,27 +68,31 @@ Lay_R(convertPresenter, weatherPresenter)
 Lay_R(weatherPresenter, weatherMessages)
 Lay_R(weatherMessages, jokePresenter)
 Lay_R(jokePresenter, dogPresenter)
+Lay_R(dogPresenter, factPresenter)
 Lay_R(commandCatalog, startUseCase)
 Lay_R(startUseCase, convertUseCase)
 Lay_R(convertUseCase, weatherUseCase)
 Lay_R(weatherUseCase, jokeUseCase)
 Lay_R(jokeUseCase, dogUseCase)
+Lay_R(dogUseCase, factUseCase)
 Lay_R(telegramClient, weatherClient)
 Lay_R(weatherClient, currencyClient)
 Lay_R(currencyClient, jokeClient)
 Lay_R(jokeClient, dogClient)
+Lay_R(dogClient, factsClient)
 Lay_R(telegram, weatherApi)
 Lay_R(weatherApi, currencyApi)
 Lay_R(currencyApi, jokeApi)
 Lay_R(jokeApi, dogApi)
+Lay_R(dogApi, factsApi)
 
 ' Вертикальный порядок рядов от точки входа до внешних сервисов.
 Lay_D(startup, controller)
 Lay_D(startup, dispatcher)
 Lay_D(controller, messages)
 Lay_D(dispatcher, messages)
-!foreach $messageComponent in ["messages", "startPresenter", "commandHelp", "convertPresenter", "weatherPresenter", "weatherMessages", "jokePresenter", "dogPresenter"]
-  !foreach $useCaseComponent in ["commandCatalog", "startUseCase", "convertUseCase", "weatherUseCase", "jokeUseCase", "dogUseCase"]
+!foreach $messageComponent in ["messages", "startPresenter", "commandHelp", "convertPresenter", "weatherPresenter", "weatherMessages", "jokePresenter", "dogPresenter", "factPresenter"]
+  !foreach $useCaseComponent in ["commandCatalog", "startUseCase", "convertUseCase", "weatherUseCase", "jokeUseCase", "dogUseCase", "factUseCase"]
     Lay_D($messageComponent, $useCaseComponent)
   !endfor
 !endfor
@@ -109,6 +118,8 @@ Rel_(dispatcher, jokeUseCase, "Передаёт chatId и весь текст п
 
 Rel_(dispatcher, dogUseCase, "Передаёт только chatId в execute; игнорирует слова после /dog", "-[norank]->>")
 
+Rel_(dispatcher, factUseCase, "Передаёт только chatId в execute; игнорирует текст после /fact", "-[norank]->>")
+
 Rel_(startUseCase, commandCatalog, "Передаёт список команд в презентер", "-[norank]->>")
 Rel_(startUseCase, startPresenter, "Формирует приветствие", "-[norank]->>")
 Rel_(startUseCase, telegramClient, "Отправляет текст", "-[norank]->>")
@@ -126,6 +137,10 @@ Rel_(jokeUseCase, telegramClient, "Отправляет текст", "-[norank]-
 Rel_(dogUseCase, dogClient, "Получает URL через getRandomImage", "-[norank]->>")
 Rel_(dogUseCase, dogPresenter, "Выбирает текст ошибки получения или отправки фото", "-[norank]->>")
 Rel_(dogUseCase, telegramClient, "Отправляет фото через sendPhoto; при ошибке отправляет текст через sendMessage", "-[norank]->>")
+
+Rel_(factUseCase, factsClient, "Получает текст через getRandomFact", "-[norank]->>")
+Rel_(factUseCase, factPresenter, "Получает текст факта или ошибки", "-[norank]->>")
+Rel_(factUseCase, telegramClient, "Отправляет текст через sendMessage", "-[norank]->>")
 
 Rel_(startPresenter, commandHelp, "Получает примеры команд", "-[norank]->>")
 Rel_(messages, commandHelp, "Формирует справку", "-[norank]->>")
@@ -147,8 +162,10 @@ Rel_(jokeClient, jokeApi, "GET /joke/{категория}?safe-mode; GET /catego
 
 Rel_(dogClient, dogApi, "GET /breeds/image/random", "HTTPS / JSON", "-[norank]->>")
 
+Rel_(factsClient, factsApi, "GET /api/v2/facts/random", "HTTPS / JSON", "-[norank]->>")
+
 note bottom of applicationLayer
-  Целевые зависимости после добавления /dog:
+  Целевые зависимости после добавления /fact:
   Application импортирует презентеры из Presentation.
   Диспетчер использует Telegram Adapter напрямую.
   Параметры /convert, /weather и /joke выделяются в Presentation.

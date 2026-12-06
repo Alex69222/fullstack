@@ -1,0 +1,33 @@
+@startuml fact
+title Случайный факт — пользовательский сценарий
+caption По спецификации docs/specs/05-fact.md, FR-1 и FR-2
+
+hide footbox
+skinparam maxMessageSize 550
+skinparam sequenceMessageAlign left
+
+actor "Пользователь" as User
+participant "Система" as System
+
+note over User, System
+  Команда определяется по первому слову.
+  Регистр команды и лишние пробелы не важны.
+  В группе нужен собственный @имя_бота в команде:
+  /Fact@MyBot. Без адресата и при обращении к другому боту ответа нет.
+end note
+
+== Случайный факт ==
+User -> System: /fact или /fact <любой текст>
+alt Команда без параметров; факт получен
+  System --> User: <текст случайного факта>
+else После команды любой текст; факт получен
+  note over System
+    Весь текст после /fact игнорируется.
+    Пример: /fact пришли мне любой факт пожалуйста.
+  end note
+  System --> User: <текст случайного факта>
+else Сервис фактов недоступен или ответил ошибкой
+  System --> User: Сервис фактов временно недоступен. Попробуйте позже.
+end
+
+@enduml

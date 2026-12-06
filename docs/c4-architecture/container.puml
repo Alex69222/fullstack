@@ -3,24 +3,28 @@
 
 title Контейнеры — Бот
 
-Person(user, "Пользователь", "Конвертирует валюты, запрашивает погоду, шутки и фото собак")
+Person(user, "Пользователь", "Конвертирует валюты, запрашивает погоду, шутки, фото собак и факты")
 System_Ext(telegram, "Telegram", "Доставляет обновления и предоставляет Bot API")
 System_Ext(weatherApi, "WeatherAPI.com", "Предоставляет текущую погоду по названию города")
 System_Ext(currencyApi, "Frankfurter", "Предоставляет курс валютной пары")
 System_Ext(jokeApi, "JokeAPI", "Безопасные английские шутки; без API-ключа")
 System_Ext(dogApi, "Dog CEO API", "Случайные фото собак; без API-ключа")
 
+System_Ext(factsApi, "Useless Facts API", "Случайные текстовые факты; без API-ключа")
+
 System_Boundary(bot, "Бот") {
-  Container(backend, "Бэкенд", "Node.js / Hono / JavaScript ES-модули", "Приветствие, конвертация валют, погода, шутки и фото собак; ответы текстом и фотографиями")
+  Container(backend, "Бэкенд", "Node.js / Hono / JavaScript ES-модули", "Приветствие, конвертация валют, погода, шутки, фото собак и факты; ответы текстом и фотографиями")
 }
 
-Rel(user, telegram, "Отправляет /start, /convert, /weather, /joke и /dog")
+Rel(user, telegram, "Отправляет /start, /convert, /weather, /joke, /dog и /fact")
 Rel(telegram, backend, "Доставляет обновления: POST /telegram/webhook", "HTTPS / JSON")
 Rel(backend, telegram, "Все use case: ответы через telegramAdapter; также данные бота и регистрация webhook", "HTTPS / Bot API")
 Rel(backend, weatherApi, "Погода: weatherUseCase через weatherApiClient", "HTTPS / JSON")
 Rel(backend, currencyApi, "Конвертация: convertCurrencyUseCase через frankfurterApiClient", "HTTPS / JSON")
 Rel(backend, jokeApi, "Шутки: jokeUseCase через jokeApiClient", "HTTPS / JSON")
 Rel(backend, dogApi, "Фото собак: dogUseCase через dogApiClient", "HTTPS / JSON")
+
+Rel(backend, factsApi, "Факты: factUseCase через uselessFactsApiClient", "HTTPS / JSON")
 
 note right of backend
   Три слоя: Presentation, Application и Adapters.
