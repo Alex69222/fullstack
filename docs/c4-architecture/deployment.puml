@@ -40,7 +40,7 @@ Boundary(development, "Development — локальная разработка",
 
 Boundary(production, "Production — деплой на Render.com", "окружение") {
   Person(developer, "Разработчик", "Изменяет код и отправляет коммиты")
-  System_Ext(repository, "GitHub — fullstack", "Код, render.yaml, package.json и pnpm-lock.yaml")
+  System_Ext(repository, "GitHub — репозиторий fullstack", "Код, render.yaml, package.json и pnpm-lock.yaml")
 
   Deployment_Node(render, "Render.com", "Облачная платформа") {
     Deployment_Node(build, "Сборка из GitHub", "Render Build", "pnpm install --frozen-lockfile")
