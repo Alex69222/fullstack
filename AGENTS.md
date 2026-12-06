@@ -17,4 +17,4 @@
 
 ## Добавление новой функциональности (Planned Evolution)
 
-Следуй порядку: спецификация в `docs/specs/` → [use-case-diagrams](.agents/skills/use-case-diagrams/SKILL.md) (диаграмма в `docs/use-cases/`) → [system-design-review](.agents/skills/system-design-review/SKILL.md) (снимок C4, перепроектирование, ревью и согласование, уборка снимков) → реализация и рефакторинг кода по согласованному дизайну. Подробные правила этапов определены в скиллах.
+Следуй порядку: спецификация в `docs/specs/` → [system-design-review](.agents/skills/system-design-review/SKILL.md) (внутри — [use-case-diagrams](.agents/skills/use-case-diagrams/SKILL.md) для sequence-диаграммы, снимок C4, перепроектирование, ревью и согласование, уборка снимков) → реализация и рефакторинг кода по согласованному дизайну. Подробные правила этапов определены в скиллах.
