@@ -11,6 +11,11 @@ export const commandHelp = new Map([
     description: 'погода сейчас',
     example: `${commands.weather} Минск`,
   }],
+  [commands.joke, {
+    format: `${commands.joke} [категория]`,
+    description: 'шутка',
+    example: `${commands.joke} programming`,
+  }],
 ]);
 
 export const formatCommandHelp = (commands) => commands

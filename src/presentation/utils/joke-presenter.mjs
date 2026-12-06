@@ -1,51 +1,28 @@
+import { commands } from '../../application/commands.mjs';
+import { commandHelp } from './command-help.mjs';
+
 export const jokePresenter = {
+  invalidRequest() {
+    const { example } = commandHelp.get(commands.joke);
+    return `🤔 Не понял запрос.\nФормат: ${commands.joke} или ${commands.joke} <категория>\nНапример: ${example}`;
+  },
+
+  categoryNotFound(category, categories) {
+    const { example } = commandHelp.get(commands.joke);
+    const hint = `❌ Не нашёл шуток в категории «${category}».\nФормат: ${commands.joke} или ${commands.joke} <категория>\nНапример: ${example}`;
+
+    return categories
+      ? `${hint}\nДоступные категории: ${categories.join(', ')}`
+      : hint;
+  },
+
   serviceUnavailable() {
-    return 'Сервис шуток временно недоступен. Попробуйте позже.';
-  },
-
-  randomJokeButton() {
-    return 'Случайная шутка';
-  },
-
-  selectJokeCategoryButton() {
-    return 'Выбрать категорию';
-  },
-
-  anotherJokeByCategoryButton() {
-    return 'Ещё по теме';
-  },
-
-  jokeCategoryKeyboard() {
-    return [[this.anotherJokeByCategoryButton(), this.selectJokeCategoryButton()]];
-  },
-
-  jokeMenu() {
-    return {
-      text: 'Какую шутку хочешь?',
-      keyboard: [[this.randomJokeButton(), this.selectJokeCategoryButton()]],
-    };
-  },
-
-  jokeCategorySelection(categories) {
-    const keyboard = [];
-
-    for (let index = 0; index < categories.length; index += 2) {
-      keyboard.push(categories.slice(index, index + 2));
-    }
-
-    return {
-      text: 'Выбери категорию шутки',
-      keyboard,
-    };
-  },
-
-  invalidJokeCategory() {
-    return 'Выбери одну из существующих категорий';
+    return '⚠️ Сервис шуток сейчас недоступен, попробуй позже.';
   },
 
   joke({ type, joke, setup, delivery }) {
     return type === 'single'
-      ? joke
-      : `${setup}\n\n${delivery}`;
+      ? `😄 ${joke}`
+      : `😄 ${setup}\n\n${delivery}`;
   },
 };

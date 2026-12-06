@@ -1,8 +1,14 @@
-import { formatCommandHelp } from './command-help.mjs';
+import { commandHelp } from './command-help.mjs';
 
 export const startPresenter = {
   start(userFirstName, commands) {
     const greeting = userFirstName ? `👋 Привет, ${userFirstName}!` : '👋 Привет!';
-    return `${greeting} Вот что я умею:\n\n${formatCommandHelp(commands)}`;
+    const examples = commands
+      .map((command) => commandHelp.get(command))
+      .filter(Boolean)
+      .map(({ example }) => example)
+      .join('\n');
+
+    return `${greeting} Я умею конвертировать валюты, показывать погоду и шутить.\nПопробуй, например:\n${examples}`;
   },
 };

@@ -3,6 +3,7 @@ import { commands } from '../application/commands.mjs';
 import { convertCurrencyUseCase } from '../application/use-cases/convert-currency-use-case.mjs';
 import { startUseCase } from '../application/use-cases/start-use-case.mjs';
 import { weatherUseCase } from '../application/use-cases/weather-use-case.mjs';
+import { jokeUseCase } from '../application/use-cases/joke-use-case.mjs';
 import { botMessagesPresenter } from './utils/bot-messages-presenter.mjs';
 
 const useCaseSelector = new Map([
@@ -42,6 +43,17 @@ const useCaseSelector = new Map([
       };
 
       return weatherUseCase.execute(params);
+    },
+  ],
+  [
+    commands.joke,
+    (body) => {
+      const params = {
+        chatId: body.message.chat?.id,
+        categoryText: body.message.text.trim().split(/\s+/).slice(1).join(' '),
+      };
+
+      return jokeUseCase.execute(params);
     },
   ],
 ]);

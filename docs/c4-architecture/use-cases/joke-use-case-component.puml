@@ -61,24 +61,25 @@ note left of useCase
   исходное написание сохраняется для сообщения об ошибке.
 
   reason: categoryNotFound → читаем categories из памяти.
-  Если списка нет, вызываем getCategories().
+  Если список пуст, вызываем getCategories().
   Передаём полученный список в categoryNotFound(categoryText, categories).
-  При ошибке загрузки формируем тот же ответ без списка.
+  Если список остался пустым, формируем тот же ответ без него.
   reason: serviceUnavailable → serviceUnavailable().
 end note
 
 note right of jokeClient
   Категория кодируется как сегмент URL.
-  HTTP 400, error: true, code: 106 и internalError: false
-  при указанной категории → error с reason: categoryNotFound.
-  Остальные ошибки HTTP, error: true, ошибки сети / JSON
-  и неожиданный формат → error с reason: serviceUnavailable.
-  single: непустой текст joke; twopart: непустые setup и delivery.
+  Ошибки HTTP и body.error пробрасываются в catch через throw body.
+  code: 106 → error с reason: categoryNotFound.
+  Остальные ошибки → error с reason: serviceUnavailable.
+  Успешный ответ возвращается как есть.
 
-  Успешно полученный categories хранится в памяти до перезапуска.
-  При наличии списка повторных запросов категорий нет.
-  Ошибки сети, HTTP, JSON и формата списка возвращаются как error;
-  следующая ситуация categoryNotFound вызывает новую попытку загрузки.
+  categories изначально равен []; полученный массив сохраняется в памяти.
+  Use case проверяет длину списка перед загрузкой и перед показом.
+  Непустой список используется до перезапуска.
+  Ошибки сети, HTTP, API и JSON возвращаются как error.
+  При пустом списке следующая ситуация categoryNotFound
+  вызывает новую попытку загрузки.
 end note
 
 legend bottom

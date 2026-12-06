@@ -1,43 +1,38 @@
 export const jokeApiClient = {
   baseUrl: 'https://v2.jokeapi.dev',
+  categories: [],
 
   async getJoke(category = 'Any') {
     try {
-      const response = await fetch(`${this.baseUrl}/joke/${category}?safe-mode`);
-
-      if (!response.ok) {
-        throw new Error(`Ошибка HTTP: ${response.status}`);
-      }
-
+      const response = await fetch(`${this.baseUrl}/joke/${encodeURIComponent(category)}?safe-mode`);
       const body = await response.json();
 
-      if (body.error === true) {
-        throw new Error(body.message);
+      if (!response.ok || body.error) {
+        throw body;
       }
 
       return body;
-    } catch {
-      return { error: true };
+    } catch (error) {
+      return {
+        error: true,
+        reason: error?.code === 106 ? 'categoryNotFound' : 'serviceUnavailable',
+      };
     }
   },
 
   async getCategories() {
     try {
       const response = await fetch(`${this.baseUrl}/categories`);
-
-      if (!response.ok) {
-        throw new Error(`Ошибка HTTP: ${response.status}`);
-      }
-
       const body = await response.json();
 
-      if (body.error === true) {
-        throw new Error(body.message);
+      if (!response.ok || body.error) {
+        throw body;
       }
 
-      return body.categories;
+      this.categories = body.categories;
+      return this.categories;
     } catch {
-      return { error: true };
+      return { error: true, reason: 'serviceUnavailable' };
     }
   },
 };
