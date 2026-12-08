@@ -52,13 +52,13 @@ Production развёрнут на Render.com как Web Service `bot-assistant`
 
 Нужны Node.js 24, pnpm и отдельно установленный `cloudflared` для публичного туннеля. Версия pnpm закреплена в `package.json`.
 
-1. Установить зависимости из папки `server`:
+1. Установить зависимости из корня репозитория:
 
    ```sh
    pnpm install --frozen-lockfile
    ```
 
-2. Скопировать [.env.example](.env.example) в `.env` из папки `server`:
+2. Скопировать [.env.example](.env.example) в `.env` из корня репозитория:
 
    ```sh
    cp .env.example .env
@@ -83,7 +83,7 @@ Production развёрнут на Render.com как Web Service `bot-assistant`
    ```
 
 4. Записать полученный публичный HTTPS-адрес в `APP_URL`.
-5. В другом терминале из папки `server` запустить сервер:
+5. В другом терминале из корня репозитория запустить сервер:
 
    ```sh
    pnpm start
@@ -137,10 +137,10 @@ pnpm exec node --env-file=/etc/secrets/.env src/index.mjs
 
 ## Структура проекта
 
-Активные модули приложения:
+Активные модули приложения относительно корня репозитория:
 
 ```text
-server/
+./
   .env.example
   README.md
   AGENTS.md
