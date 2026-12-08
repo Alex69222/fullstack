@@ -6,8 +6,12 @@ export const jokeApiClient = {
     try {
       const response = await fetch(`${this.baseUrl}/joke/${encodeURIComponent(category)}?safe-mode`);
       const body = await response.json();
+      const isValidJoke = (
+        (body?.type === 'single' && body.joke)
+        || (body?.type === 'twopart' && body.setup && body.delivery)
+      );
 
-      if (!response.ok || body.error) {
+      if (!response.ok || body?.error || !isValidJoke) {
         throw body;
       }
 
@@ -25,7 +29,7 @@ export const jokeApiClient = {
       const response = await fetch(`${this.baseUrl}/categories`);
       const body = await response.json();
 
-      if (!response.ok || body.error) {
+      if (!response.ok || body?.error || !Array.isArray(body?.categories)) {
         throw body;
       }
 

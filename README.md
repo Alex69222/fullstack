@@ -451,9 +451,9 @@ Application импортирует презентеры из Presentation и о�
 
 [joke-api-client.mjs](src/adapters/joke-api-client.mjs) обращается к `https://v2.jokeapi.dev` без авторизации и новых переменных окружения.
 
-- `getJoke(category = 'Any')` выполняет `GET /joke/<категория>?safe-mode`. Категория кодируется через `encodeURIComponent`; успешный JSON возвращается как есть.
-- При ошибочном HTTP-ответе или `body.error` выбрасывается `body`. В `catch` код `106` преобразуется в `{ error: true, reason: 'categoryNotFound' }`; остальные ошибки запроса и чтения JSON — в `{ error: true, reason: 'serviceUnavailable' }`.
-- `getCategories()` выполняет `GET /categories`, сохраняет полученный массив в `categories` и возвращает его. Ошибки обрабатываются через `catch` и возвращаются с `reason: 'serviceUnavailable'`; сохранённый список при ошибке не меняется.
+- `getJoke(category = 'Any')` выполняет `GET /joke/<категория>?safe-mode`. Категория кодируется через `encodeURIComponent`. Перед возвратом JSON проверяется истинность используемых полей: для `single` — `joke`, для `twopart` — `setup` и `delivery`; остальные значения `type` отклоняются. Типы значений этих полей не проверяются. Формат полей описан в [документации JokeAPI](https://jokeapi.dev/#joke-type).
+- При ошибочном HTTP-ответе, `body.error` или неожиданной структуре шутки выбрасывается `body`. В `catch` код `106` преобразуется в `{ error: true, reason: 'categoryNotFound' }`; остальные ошибки запроса, чтения JSON и структуры ответа — в `{ error: true, reason: 'serviceUnavailable' }`.
+- `getCategories()` выполняет `GET /categories`, проверяет, что `body.categories` — массив, сохраняет его в `categories` и возвращает. Типы элементов массива не проверяются. Ошибки обрабатываются через `catch` и возвращаются с `reason: 'serviceUnavailable'`; сохранённый список при ошибке не меняется.
 - `categories` изначально равен `[]`. Решение о загрузке и показе списка принимает use case по его длине. Тексты ответов находятся в `jokePresenter`.
 
 ### Dog CEO API
